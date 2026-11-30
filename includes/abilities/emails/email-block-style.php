@@ -60,35 +60,71 @@ class Email_Block_Style {
 	];
 
 	/**
-	 * Fonts the editor has built in, see `fonts` in email-block-editor.js. Fonts uploaded in the editor are added to
+	 * Fonts the editor has built in, which the editor gets as `builtInFonts`. Fonts uploaded in the editor are added to
 	 * these, see Email_Fonts::stacks(). Any other font is read as the first known one that shares a family with it, or
 	 * Arial.
+	 *
+	 * Each is a font that Windows, Office or Apple's systems come with, then the fonts the others have that look most
+	 * like it, so every reader gets something close. A font is known by its first family, so an email keeps its font
+	 * when a stack changes as long as the first family doesn't.
 	 */
 	const FONTS = [
 		'Arial, sans-serif',
 		'Arial Black, Arial, sans-serif',
 		'Arial Narrow, Arial, sans-serif',
-		'Book Antiqua, Palatino, serif',
-		'Calibri, sans-serif',
-		'Century Gothic, sans-serif',
+		'Avenir, Avenir Next, Segoe UI, Helvetica, Arial, sans-serif',
+		'Baskerville, Baskerville Old Face, Georgia, Times New Roman, serif',
+		'Book Antiqua, Palatino Linotype, Palatino, Georgia, serif',
+		'Calibri, Carlito, Segoe UI, Helvetica, Arial, sans-serif',
+		'Cambria, Caladea, Georgia, serif',
+		'Century Gothic, AppleGothic, Futura, Arial, sans-serif',
 		'Comic Sans MS, Comic Sans, cursive',
+		'Consolas, Menlo, Monaco, Courier New, monospace',
 		'Copperplate Gothic Light, Copperplate, Century Gothic, Arial, sans-serif',
-		'Copperplate, sans-serif',
+		'Copperplate, Copperplate Gothic Light, sans-serif',
 		'Courier New, Courier, monospace',
-		'Futura, Calibri, Arial, sans-serif',
-		'Garamond, Palatino, Times New Roman, Times, serif',
-		'Georgia, serif',
+		'Didot, Didot LT STD, Bodoni MT, Georgia, Times New Roman, serif',
+		'Franklin Gothic Medium, Arial Narrow, Arial, sans-serif',
+		'Futura, Century Gothic, Calibri, Arial, sans-serif',
+		'Garamond, Palatino Linotype, Palatino, Times New Roman, Times, serif',
+		'Georgia, Times New Roman, Times, serif',
+		'Gill Sans, Gill Sans MT, Calibri, Arial, sans-serif',
 		'Helvetica, Arial, sans-serif',
+		'Helvetica Neue, Helvetica, Arial, sans-serif',
 		'Impact, Arial Black, sans-serif',
-		'Lucida Grande, sans-serif',
-		'Lucida Sans, Lucida Grande, Arial, sans-serif',
-		'Palatino, Times New Roman, Times, serif',
-		'system-ui, sans-serif',
-		'Tahoma, sans-serif',
+		'Lucida Console, Monaco, Courier New, monospace',
+		'Lucida Grande, Lucida Sans Unicode, Geneva, Verdana, sans-serif',
+		'Lucida Sans, Lucida Sans Unicode, Lucida Grande, Arial, sans-serif',
+		'Menlo, Monaco, Consolas, Courier New, monospace',
+		'Optima, Segoe UI, Candara, Calibri, Arial, sans-serif',
+		'Palatino, Palatino Linotype, Book Antiqua, Times New Roman, Times, serif',
+		'Segoe UI, Helvetica Neue, Helvetica, Arial, sans-serif',
+		'system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif',
+		'Tahoma, Verdana, Geneva, sans-serif',
 		'Times New Roman, Times, serif',
-		'Trebuchet MS, sans-serif',
+		'Trebuchet MS, Lucida Grande, Tahoma, sans-serif',
 		'Verdana, Geneva, sans-serif',
 	];
+
+	/**
+	 * The built-in font with the same first family as a font stack, like a stack saved before the list changed
+	 *
+	 * @param string $font
+	 *
+	 * @return string|false
+	 */
+	public static function built_in_font( string $font ) {
+
+		$id = self::font_id( $font );
+
+		foreach ( self::FONTS as $stack ) {
+			if ( self::font_id( $stack ) === $id ) {
+				return $stack;
+			}
+		}
+
+		return false;
+	}
 
 	/**
 	 * The declarations in order, longhands for the properties in SIDES

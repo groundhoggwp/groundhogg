@@ -235,7 +235,7 @@ class Email_Block_Renderer_Tests extends GH_UnitTestCase {
 
 		$out = $this->render( [ [ 'type' => 'text', 'id' => 't', 'content' => '<p>One</p><p>Two <b>bold</b></p>' ] ] );
 
-		$this->assertStringContainsString( '<p style="line-height: 1.4;font-family:system-ui, sans-serif;font-weight: normal;font-size: 14px;font-style: normal;text-transform: none;margin: 0px 0px 1em">One</p>', $out['content'] );
+		$this->assertStringContainsString( '<p style="line-height: 1.4;font-family:system-ui, -apple-system, \'Segoe UI\', Roboto, Helvetica, Arial, sans-serif;font-weight: normal;font-size: 14px;font-style: normal;text-transform: none;margin: 0px 0px 1em">One</p>', $out['content'] );
 		$this->assertStringContainsString( 'margin: 1em 0px 0px">Two <b style="font-weight: bold">bold</b></p>', $out['content'] );
 		$this->assertStringContainsString( '<!--text:t {}--><td id="b-t" class="b-text" bgcolor="" background="" valign="top" style="padding: 5px;border-width: 0px;overflow: hidden">', $out['content'] );
 	}
@@ -284,8 +284,8 @@ class Email_Block_Renderer_Tests extends GH_UnitTestCase {
 		] );
 
 		// the heading doesn't support global fonts, so it gets the font's settings
-		$this->assertMatchesRegularExpression( '/<h2 style="color: #aa0000;font-family:Georgia, serif;line-height: 1.6;[^"]*font-size: 17px/', $out['content'] );
-		$this->assertStringContainsString( 'line-height: 1.6;font-family:Georgia, serif;font-weight: normal;font-size: 17px', $out['content'] );
+		$this->assertMatchesRegularExpression( '/<h2 style="color: #aa0000;font-family:Georgia, \'Times New Roman\', Times, serif;line-height: 1.6;[^"]*font-size: 17px/', $out['content'] );
+		$this->assertStringContainsString( 'line-height: 1.6;font-family:Georgia, \'Times New Roman\', Times, serif;font-weight: normal;font-size: 17px', $out['content'] );
 	}
 
 	/*
@@ -399,7 +399,7 @@ class Email_Block_Renderer_Tests extends GH_UnitTestCase {
 		$this->assertSame( '', $style->get( 'color' ) );
 		$this->assertSame( '0px 0px 1em 3px', $style->get( 'margin' ) );
 		$this->assertSame( '', ( new Email_Block_Style( 'padding-top: 1px' ) )->get( 'padding' ) );
-		$this->assertSame( 'Georgia, serif', Email_Block_Style::normalize_font( '"Georgia"' ) );
+		$this->assertSame( 'Georgia, Times New Roman, Times, serif', Email_Block_Style::normalize_font( '"Georgia"' ) );
 		$this->assertSame( 'Arial, sans-serif', Email_Block_Style::normalize_font( 'Comic Neue' ) );
 	}
 

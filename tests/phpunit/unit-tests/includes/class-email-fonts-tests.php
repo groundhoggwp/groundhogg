@@ -243,6 +243,61 @@ class Email_Fonts_Tests extends GH_UnitTestCase {
 		$this->assertStringContainsString( "url('https://cdn.example.com/$1/CdnFont.woff2?v=2&x=1')", $html );
 	}
 
+	public function test_built_in_fonts() {
+
+		$families = array_map( function ( $stack ) {
+			return trim( explode( ',', $stack )[0] );
+		}, Email_Block_Style::FONTS );
+
+		// fonts are known by their first family, so each is there once
+		$this->assertSame( array_unique( $families ), $families );
+
+		foreach ( Email_Block_Style::FONTS as $stack ) {
+			// every stack ends with a generic family, for a mail app with none of its fonts
+			$this->assertMatchesRegularExpression( '/, (sans-serif|serif|monospace|cursive)$/', $stack, $stack );
+			// written without quotes, the renderer and the editor take them out
+			$this->assertStringNotContainsString( '"', $stack );
+			$this->assertStringNotContainsString( "'", $stack );
+		}
+
+		foreach ( [ 'Segoe UI', 'Helvetica Neue', 'Cambria', 'Consolas', 'Lucida Console', 'Menlo', 'Gill Sans', 'Optima', 'Baskerville', 'Didot', 'Avenir', 'Franklin Gothic Medium' ] as $added ) {
+			$this->assertContains( $added, $families );
+		}
+	}
+
+	public function test_old_stacks_map_to_the_new_ones() {
+
+		// by the first family, as stacks saved before the list changed are
+		$this->assertSame( 'Palatino, Palatino Linotype, Book Antiqua, Times New Roman, Times, serif', Email_Block_Style::built_in_font( 'Palatino, Times New Roman, Times, serif' ) );
+		$this->assertSame( 'Lucida Grande, Lucida Sans Unicode, Geneva, Verdana, sans-serif', Email_Block_Style::built_in_font( "'Lucida Grande', sans-serif" ) );
+		$this->assertFalse( Email_Block_Style::built_in_font( 'Comic Neue, cursive' ) );
+		$this->assertFalse( Email_Block_Style::built_in_font( '' ) );
+
+		// an uploaded font's fallback saved with an old stack
+		$fonts = Email_Fonts::sanitize( [
+			[ 'name' => 'Brand', 'fallback' => 'Tahoma, sans-serif', 'files' => [] ],
+			[ 'name' => 'Other', 'fallback' => 'Not A Font, serif', 'files' => [] ],
+		] );
+
+		$this->assertSame( 'Tahoma, Verdana, Geneva, sans-serif', $fonts[0]['fallback'] );
+		$this->assertSame( 'Arial, sans-serif', $fonts[1]['fallback'] );
+	}
+
+	public function test_email_guide_lists_the_built_in_fonts() {
+
+		if ( ! function_exists( 'wp_get_ability' ) || ! wp_get_ability( 'groundhogg/get-authoring-guide' ) ) {
+			$this->markTestSkipped( 'Abilities are not registered.' );
+		}
+
+		wp_set_current_user( self::factory()->user->create( [ 'role' => 'administrator' ] ) );
+
+		$guide = wp_get_ability( 'groundhogg/get-authoring-guide' )->execute( [ 'topic' => 'email' ] );
+
+		$this->assertStringNotContainsString( '{{email_fonts}}', $guide['content'] );
+		$this->assertStringContainsString( 'Segoe UI, system-ui, Tahoma', $guide['content'] );
+		$this->assertStringContainsString( "one of the editor's fonts (Arial, Arial Black,", $guide['content'] );
+	}
+
 	public function test_stacks_and_normalize_font() {
 
 		$this->save_inter();
@@ -253,7 +308,7 @@ class Email_Fonts_Tests extends GH_UnitTestCase {
 		$this->assertSame( 'Inter, Helvetica, Arial, sans-serif', Email_Block_Style::normalize_font( 'inter' ) );
 
 		// Built-in fonts are unchanged
-		$this->assertSame( 'Georgia, serif', Email_Block_Style::normalize_font( 'Georgia' ) );
+		$this->assertSame( 'Georgia, Times New Roman, Times, serif', Email_Block_Style::normalize_font( 'Georgia' ) );
 		$this->assertSame( 'Arial, sans-serif', Email_Block_Style::normalize_font( 'Unknown Font' ) );
 
 		// Once it's deleted, the fallback is used

@@ -4,6 +4,7 @@ namespace Groundhogg\Abilities\Utils;
 
 use Groundhogg\Abilities\Ability;
 use Groundhogg\Abilities\Emails\Email_Block_Renderer;
+use Groundhogg\Abilities\Emails\Email_Block_Style;
 use Groundhogg\Mcp\Build_With_AI;
 use WP_Error;
 use function Groundhogg\admin_page_url;
@@ -116,6 +117,14 @@ class Get_Authoring_Guide extends Ability {
 		// this site's palette, fonts and block defaults, for the email guide
 		if ( strpos( $content, '{{email_design}}' ) !== false ) {
 			$content = str_replace( '{{email_design}}', ( new Email_Block_Renderer() )->design_summary(), $content );
+		}
+
+		// the editor's built-in fonts by name, from the same list the editor and renderer use
+		if ( strpos( $content, '{{email_fonts}}' ) !== false ) {
+			$names   = array_map( function ( $stack ) {
+				return trim( explode( ',', $stack )[0] );
+			}, Email_Block_Style::FONTS );
+			$content = str_replace( '{{email_fonts}}', implode( ', ', $names ), $content );
 		}
 
 		return $content;

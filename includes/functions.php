@@ -7526,6 +7526,7 @@ function enqueue_email_block_editor_assets( $extra = [] ) {
 		'footer'        => get_email_editor_footer(),
 		'colorPalette'  => get_option( 'gh_email_editor_color_palette', [] ),
 		'globalFonts'   => get_option( 'gh_email_editor_global_fonts', [] ),
+		'builtInFonts'  => \Groundhogg\Abilities\Emails\Email_Block_Style::FONTS,
 		'customFonts'   => Email_Fonts::get(),
 		'canManageFonts' => current_user_can( 'manage_options' ),
 		'siteFonts'     => current_user_can( 'manage_options' ) ? Email_Fonts::site_fonts_for_editor() : [],

@@ -37,8 +37,8 @@ class Add_Site_Font extends Ability {
 					],
 					'fallback' => [
 						'type'        => 'string',
-						'enum'        => Email_Block_Style::FONTS,
-						'description' => __( 'The font shown where the font isn\'t. Pick one like it, a serif for a serif font. Guessed from the font if left out.', 'groundhogg' ),
+						/* translators: %s: font names */
+						'description' => sprintf( __( 'The font shown where the font isn\'t: one of the editor\'s fonts, by name, like "Georgia". Pick one like it, a serif for a serif font. Guessed from the font if left out. One of: %s.', 'groundhogg' ), implode( ', ', self::built_in_names() ) ),
 					],
 				],
 			],
@@ -81,10 +81,29 @@ class Add_Site_Font extends Ability {
 		return current_user_can( 'manage_options' ) && current_user_can( 'edit_emails' );
 	}
 
+	/**
+	 * The names of the editor's built-in fonts, the first family of each
+	 *
+	 * @return string[]
+	 */
+	protected static function built_in_names(): array {
+		return array_map( function ( $stack ) {
+			return trim( explode( ',', $stack )[0] );
+		}, Email_Block_Style::FONTS );
+	}
+
 	public function __invoke( $input ) {
 
-		$name = (string) ( $input['font'] ?? '' );
-		$font = Email_Fonts::add_site_font( $name, (string) ( $input['fallback'] ?? '' ) );
+		$name     = (string) ( $input['font'] ?? '' );
+		$fallback = trim( (string) ( $input['fallback'] ?? '' ) );
+
+		// a name or a whole stack, matched by its first family
+		if ( $fallback !== '' && ! Email_Block_Style::built_in_font( $fallback ) ) {
+			/* translators: %s: font names */
+			return new WP_Error( 'invalid_fallback', sprintf( __( 'The fallback has to be one of the editor\'s fonts: %s.', 'groundhogg' ), implode( ', ', self::built_in_names() ) ) );
+		}
+
+		$font = Email_Fonts::add_site_font( $name, (string) Email_Block_Style::built_in_font( $fallback ) );
 
 		if ( is_wp_error( $font ) ) {
 

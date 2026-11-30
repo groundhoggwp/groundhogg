@@ -150,7 +150,7 @@ class Email_Site_Fonts_Tests extends GH_UnitTestCase {
 		$lora = $this->find( 'lora' );
 
 		$this->assertSame( 'Lora', $lora['name'] );
-		$this->assertSame( 'Georgia, serif', $lora['fallback'] );
+		$this->assertSame( 'Georgia, Times New Roman, Times, serif', $lora['fallback'] );
 		$this->assertSame( 'theme', $lora['source'] );
 
 		$uploads = wp_get_upload_dir();
@@ -323,7 +323,7 @@ class Email_Site_Fonts_Tests extends GH_UnitTestCase {
 
 		$this->assertNotWPError( $added );
 		$this->assertSame( 'Lora', $added['name'] );
-		$this->assertSame( 'Georgia, serif', $added['fallback'] );
+		$this->assertSame( 'Georgia, Times New Roman, Times, serif', $added['fallback'] );
 
 		$this->assertSame( [
 			[ 'file' => 'Lora-1.woff2', 'weight' => 'variable', 'style' => 'normal', 'url' => Email_Fonts::file_url( 'Lora-1.woff2' ) ],
@@ -433,7 +433,8 @@ class Email_Site_Fonts_Tests extends GH_UnitTestCase {
 
 		$this->assertSame( [
 			'name'     => 'Lora',
-			'fallback' => 'Georgia, serif',
+			// asked for by the stack's old text, given the stack as it is now
+			'fallback' => 'Georgia, Times New Roman, Times, serif',
 			'files'    => [
 				[ 'weight' => '400', 'style' => 'normal', 'url' => Email_Fonts::file_url( 'Lora-Regular.woff2' ) ],
 				[ 'weight' => '400', 'style' => 'italic', 'url' => Email_Fonts::file_url( 'Lora-Italic.woff2' ) ],
@@ -441,14 +442,17 @@ class Email_Site_Fonts_Tests extends GH_UnitTestCase {
 		], $added );
 
 		// emails can use it now
-		$this->assertSame( 'Lora, Georgia, serif', \Groundhogg\Abilities\Emails\Email_Block_Style::normalize_font( 'Lora' ) );
+		$this->assertSame( 'Lora, Georgia, Times New Roman, Times, serif', \Groundhogg\Abilities\Emails\Email_Block_Style::normalize_font( 'Lora' ) );
 
 		$again = $ability->execute( [ 'font' => 'Lora' ] );
 		$this->assertWPError( $again );
 		$this->assertStringContainsString( 'There\'s no font on this site to add.', $again->get_error_message() );
 
-		// a fallback that isn't one of the editor's fonts is refused by the schema
-		$this->assertWPError( $ability->execute( [ 'font' => 'Lora', 'fallback' => 'Comic Neue' ] ) );
+		// a fallback that isn't one of the editor's fonts is refused, with their names
+		$refused = $ability->execute( [ 'font' => 'Lora', 'fallback' => 'Comic Neue' ] );
+		$this->assertWPError( $refused );
+		$this->assertSame( 'invalid_fallback', $refused->get_error_code() );
+		$this->assertStringContainsString( 'Georgia, Gill Sans, Helvetica', $refused->get_error_message() );
 	}
 
 	/**
@@ -492,7 +496,7 @@ class Email_Site_Fonts_Tests extends GH_UnitTestCase {
 		$saved = Email_Fonts::save_from_editor( $editor );
 
 		$this->assertSame( [ 'alpha', 'beta' ], array_column( $saved, 'id' ) );
-		$this->assertSame( 'Georgia, serif', $saved[0]['fallback'] );
+		$this->assertSame( 'Georgia, Times New Roman, Times, serif', $saved[0]['fallback'] );
 		$this->assertSame( [ 'Alpha.woff2', 'Alpha-Bold.woff2' ], array_column( $saved[0]['files'], 'file' ) );
 		$this->assertFileExists( Email_Fonts::file_path( 'Beta.woff2' ) );
 		$this->assertFileExists( Email_Fonts::file_path( 'Alpha-Bold.woff2' ) );

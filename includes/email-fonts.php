@@ -255,11 +255,8 @@ class Email_Fonts {
 
 			$taken[] = $id;
 
-			$fallback = (string) ( $font['fallback'] ?? '' );
-
-			if ( ! in_array( $fallback, Email_Block_Style::FONTS, true ) ) {
-				$fallback = 'Arial, sans-serif';
-			}
+			// by its first family, so a fallback saved before a built-in stack changed gets the stack it is now
+			$fallback = Email_Block_Style::built_in_font( (string) ( $font['fallback'] ?? '' ) ) ?: 'Arial, sans-serif';
 
 			$files = [];
 
@@ -579,7 +576,7 @@ class Email_Fonts {
 		return [
 			'id'       => self::font_id( $name ),
 			'name'     => $name,
-			'fallback' => in_array( $fallback, Email_Block_Style::FONTS, true ) ? $fallback : 'Helvetica, Arial, sans-serif',
+			'fallback' => Email_Block_Style::built_in_font( $fallback ) ?: 'Helvetica, Arial, sans-serif',
 			'source'   => in_array( $family['source'] ?? '', [ 'theme', 'library' ], true ) ? $family['source'] : 'site',
 			'files'    => $files,
 		];
@@ -662,7 +659,7 @@ class Email_Fonts {
 		$fonts   = self::sanitize( get_option( self::OPTION, [] ) );
 		$fonts[] = [
 			'name'     => $font['name'],
-			'fallback' => in_array( $fallback, Email_Block_Style::FONTS, true ) ? $fallback : $font['fallback'],
+			'fallback' => Email_Block_Style::built_in_font( $fallback ) ?: $font['fallback'],
 			'files'    => $files,
 		];
 
@@ -738,19 +735,18 @@ class Email_Fonts {
 			return strtolower( trim( $font, " \"'" ) );
 		}, explode( ',', $stack ) );
 
+		$fallback = 'Helvetica';
+
 		if ( in_array( 'monospace', $generics, true ) ) {
-			return 'Courier New, Courier, monospace';
+			$fallback = 'Courier New';
+		} else if ( in_array( 'serif', $generics, true ) ) {
+			$fallback = 'Georgia';
+		} else if ( in_array( 'cursive', $generics, true ) ) {
+			$fallback = 'Comic Sans MS';
 		}
 
-		if ( in_array( 'serif', $generics, true ) ) {
-			return 'Georgia, serif';
-		}
-
-		if ( in_array( 'cursive', $generics, true ) ) {
-			return 'Comic Sans MS, Comic Sans, cursive';
-		}
-
-		return 'Helvetica, Arial, sans-serif';
+		// the built-in stack it starts, as it is now
+		return Email_Block_Style::built_in_font( $fallback ) ?: 'Arial, sans-serif';
 	}
 
 	/**

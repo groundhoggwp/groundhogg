@@ -98,6 +98,8 @@
   let {
     colorPalette = [],
     globalFonts = [],
+    // The editor's own fonts, from Email_Block_Style::FONTS. Uploaded fonts (CustomFonts) are added to these in fonts.
+    builtInFonts = [ 'Arial, sans-serif' ],
     customFonts = [],
     canManageFonts = false,
     siteFonts = [],
@@ -123,32 +125,6 @@
     'bolder',
   ]
 
-  // The editor's own fonts, see Email_Block_Style::FONTS. Uploaded fonts (CustomFonts) are added to these in fonts.
-  const builtInFonts = [
-    'Arial, sans-serif',
-    'Arial Black, Arial, sans-serif',
-    'Arial Narrow, Arial, sans-serif',
-    'Book Antiqua, Palatino, serif',
-    'Calibri, sans-serif',
-    'Century Gothic, sans-serif',
-    'Comic Sans MS, Comic Sans, cursive',
-    'Copperplate Gothic Light, Copperplate, Century Gothic, Arial, sans-serif',
-    'Copperplate, sans-serif',
-    'Courier New, Courier, monospace',
-    'Futura, Calibri, Arial, sans-serif',
-    'Garamond, Palatino, Times New Roman, Times, serif',
-    'Georgia, serif',
-    'Helvetica, Arial, sans-serif',
-    'Impact, Arial Black, sans-serif',
-    'Lucida Grande, sans-serif',
-    'Lucida Sans, Lucida Grande, Arial, sans-serif',
-    'Palatino, Times New Roman, Times, serif',
-    'system-ui, sans-serif',
-    'Tahoma, sans-serif',
-    'Times New Roman, Times, serif',
-    'Trebuchet MS, sans-serif',
-    'Verdana, Geneva, sans-serif'
-  ]
 
   const removeQuotes = data => {
     return data.replaceAll(/"|'|(&quot;)/g, '')
@@ -5866,16 +5842,22 @@
                 label  : __('Fallback', 'groundhogg'),
                 stacked: true,
               },
-              Select({
-                id       : 'edit-font-fallback',
-                className: 'full-width',
-                options  : builtInFonts.map(stack => ( {
-                  value: stack,
-                  text : fontName(stack),
-                } )),
-                selected : font.fallback,
-                onChange : e => {
-                  font.fallback = e.target.value
+              // like the Font Family picker, each font shown in itself
+              ItemPicker({
+                id          : 'edit-font-fallback',
+                multiple    : false,
+                selected    : ( fallback => ( {
+                  id  : fallback,
+                  text: Span({ style: { fontFamily: fallback } }, fontName(fallback)),
+                } ) )(builtInFonts.find(stack => fontId(stack) === fontId(font.fallback)) ?? font.fallback),
+                fetchOptions: search => Promise.resolve(builtInFonts.
+                  filter(stack => fontName(stack).toLowerCase().includes(search.toLowerCase())).
+                  map(stack => ( {
+                    id  : stack,
+                    text: Span({ style: { fontFamily: stack } }, fontName(stack)),
+                  } ))),
+                onChange    : item => {
+                  font.fallback = item.id
                   saveAndMorph()
                 },
               })),
@@ -13049,7 +13031,7 @@
     maybeAddReplacementProtocols(htmlEl, 'a', 'href')
 
     let html = htmlEl.outerHTML
-    html = html.replaceAll(new RegExp(`&quot;(${ subFontsWithSpaces.join('') })&quot;`,
+    html = html.replaceAll(new RegExp(`&quot;(${ subFontsWithSpaces.join('|') })&quot;`,
         'g'),
       '\'$1\'')
 
