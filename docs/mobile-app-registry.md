@@ -1,9 +1,9 @@
 # Mobile app: feature registry (draft spec)
 
-**Status:** shipped in core 4.10: the route, shell, manifest builder, registry (PHP and JS), the service worker, and
-core's own screens (Home, Contacts, contact record, Tasks, notes, messages, quick create). The first add-on feature,
-deals, is built in the pipeline add-on and not released yet, see "Deals (the pipeline add-on)" near the end. See
-"Implementation notes" for where the code differs from this draft.
+Core has the route, shell, manifest builder, registry (PHP and JS), the service worker, and its own screens (Home,
+Contacts, contact record, Tasks, notes, messages, quick create). Deals, the first add-on feature, is in the pipeline
+add-on and not released yet, see "Deals (the pipeline add-on)" near the end. See "Implementation notes" for where the
+code differs from this draft.
 
 A mobile-first web app (PWA) for Groundhogg, where core ships the shell and the common screens, and add-ons
 (appointments, pipeline, companies, ...) register their own mobile features into it. This document defines
@@ -352,12 +352,11 @@ Rules for bundles:
 
 ## 11. Phasing
 
-1. **Foundation:** route, shell, auth, install flow, manifest builder, registry (PHP + JS) at `apiVersion` 1, API client, UI kit.
-2. **The rep loop:** Home ("my day"), contacts (search, record, actions), tasks, notes. This proves the registry
-   using only core features, because core registers through the same API.
-3. **Add-ons:** appointments, then pipeline, then companies. They are the test of the contract's ergonomics.
-4. **Manager and admin views:** team toggle, report cards, broadcast and queue monitoring.
-5. **Notifications.**
+The phases still ahead:
+
+1. **Add-ons:** appointments, then pipeline, then companies. They are the test of the contract's ergonomics.
+2. **Manager and admin views:** team toggle, report cards, broadcast and queue monitoring.
+3. **Notifications.**
 
 Core must register its own features through the public registry. If core needs a private shortcut, the contract is
 missing something.

@@ -1,64 +1,51 @@
-# Email variations: follow-ups after 4.13's first cut
+# Email variations: what is left
 
-A proposal for what is left on email variations (multilingual versions and A/B
-tests), written 2026-11-27 from a review of every open session. It follows
-`docs/email-variations-plan.md`, which has the design and what each phase built.
+What is still to do on email variations (multilingual versions and A/B tests), and
+what hasn't been checked. How variations work now is in `docs/email-variations.md`.
 
-Nothing here is started. Items marked **Decision** need Adrian's answer first.
-
-## Where things stand
-
-- Phases 1 to 4 and the review fixes are on `master` and pushed. `origin/master` is at
-  `4bbe866c2`, which includes the review fixes (`cb08dcf78`).
-- Core is version 4.13 (`5a64f0cc2`, not pushed, not tagged). The 4.13 update adds
-  `emails.parent_id`, and now also the AI usage table and `use_ai`.
-- Settled since the plan's "Not changed" list was written:
-  - **Link-clicked rewrite:** fixed in `5a64f0cc2`. `Link_Clicked::replace_links_in_email_content()`
-    loops over `Email_Variations::get_family_ids()`.
-  - **Empty trash:** not a bug. Deleting an email deletes its variations through
-    `groundhogg/email/pre_delete`, and no screen can trash a variation on its own.
-  - **`_db_version` written when `dbDelta` fails:** accepted as is.
-  - **Stale objects:** the convention is `$object->pull()` (or a fresh object) at the
-    call site. `Base_Object_With_Meta::update_meta()` stays as it is.
-
-- **Closest-language fallback** (built 2026-11-27, uncommitted, at Adrian's request):
-  - When no variation matches the contact's language exactly,
-    `Email_Variations::resolve()` tries again by language alone, so a fr_CA contact
-    gets the fr_FR version.
-  - It doesn't apply when the email's own language is the closer match (en_GB on an
-    en_US site gets the original), or to zh, whose varieties use different scripts.
-  - Filters in the audience still have to match.
-  - Sites can change it with the filter `groundhogg/email/variation/closest_language`.
-
-## Proposed order
+Items marked **Decision** need Adrian's answer first.
 
 | # | Item | Size | Before 4.13 ships? |
 |---|---|---|---|
 | 1 | Verify what was never run | half a day | Yes |
 | 2 | Tell someone when a broadcast test's second send fails | small | Yes |
 | 3 | A variation's status can only be draft or ready | tiny | Yes |
-| 4 | Housekeeping: `.pot`, plan doc, dev test data | tiny | Yes |
-| 5 | Managed pages in the contact's language | small | Built, uncommitted; checked under item 1 |
-| 6 | Editor UI for filter audiences, order and test weights | medium | No |
-| 7 | Weglot | small | No, **Decision** |
-| 8 | Variations for global blocks | n/a | Not doing, **Decision** |
+| 4 | Housekeeping: `.pot`, dev test data | tiny | Yes |
+| 5 | Editor UI for filter audiences, order and test weights | medium | No |
+| 6 | Weglot | small | No, **Decision** |
+| 7 | Variations for global blocks | n/a | Not doing, **Decision** |
 
 ## 1. Verify what was never run
 
-These are the riskiest gaps, because two of them send email to real audiences.
+These are the riskiest gaps, because some of them send email to real audiences.
 
 - **Broadcast A/B end to end with real cron** on groundhogg.dev: a sample, the
   wait, the winner, the rest. Once with batching and once in the contact's local
   time. Check the rest excludes the sample and that cancelling the sample cancels
   the rest.
-- **WPML and Polylang installed**, one at a time: site languages, the form's
-  `gh_locale`, the preferences page language choice, a send resolving the right
-  variation. So far only the adapters' unit tests have run.
+- **WPML and Polylang installed**, one at a time. So far only unit tests, with the
+  plugins stubbed, have run:
+  - the site's languages, the form's `gh_locale`, and the preferences page's
+    language choice;
+  - a send resolving the right variation, including the closest language (a fr_CA
+    contact getting the fr_FR version);
+  - a variation's footer coming out in its language;
+  - managed pages (preferences, unsubscribe, browser view) opening in the contact's
+    language, in a browser.
 - **The 4.13 update on a site that hasn't had `parent_id` added by hand.**
   groundhogg.dev got the column manually, so the upgrade path is unexercised.
+- **The editor's Variations panel in a browser**: the "blocks to check by hand"
+  line, on a language variation with a global block or posts in it.
+- **A plain-text email with accented text and another script, opened in a mail
+  client.** Servers without mbstring still go through the old `iconv()` path, which
+  garbles non-Latin scripts.
+- **The block renderer's editor fixtures** (`tests/.../fixtures/email-blocks`) were
+  last saved in the editor before borders given as one number worked. Their input
+  was changed to match them, rather than saving them again in a browser.
 
-Done when: each has been run and what was seen is written into the plan doc, with
-any bug found fixed or listed.
+Done when: each has been run and what was seen is written into
+`docs/email-variations.md` (as a gotcha) or here (as something left), with any bug
+found fixed or listed.
 
 ## 2. Tell someone when a broadcast test's second send fails
 
@@ -136,132 +123,13 @@ Proposal: when `$this->is_variation()`, allow only `draft` and `ready`. One test
 ## 4. Housekeeping
 
 - Regenerate `languages/` (`.pot` and friends) once the strings from items 2 and 3
-  are in. The workflow is in the project memory "i18n regen workflow".
-- Update `docs/email-variations-plan.md`: the "Not changed" paragraph, per
-  "Where things stand" above.
+  are in. Newer strings, like the `not_translated` notes and "blocks to check by
+  hand", aren't in it yet either. The workflow is in the project memory "i18n regen
+  workflow".
 - groundhogg.dev still has test emails #44 to #47. **Decision:** delete them, or
   keep them for the verification in item 1 and delete after.
 
-## 5. Managed pages in the contact's language
-
-**Built (2026-11-27, uncommitted):**
-
-- `Multilingual::switch_for_managed_page()` runs on `template_redirect` at
-  priority 8.
-- `get_managed_page_locale()` picks the language: the variation's
-  `variation_locale` for `browser_view` and `emails`, otherwise the contact's.
-  Sites can change it with the filter `groundhogg/multilingual/managed_page_locale`.
-- `switch_page_to()` does the switch. It is safe to call twice, and does nothing
-  when the site isn't in that language or WordPress can't switch to it.
-- `filter_page_locale()` hooks `locale` at `PHP_INT_MAX` for catch 1. It asks the
-  locale switcher for the switched locale rather than calling `determine_locale()`,
-  which would recurse through `get_locale()`.
-- `templates/preferences.php` calls `switch_page_to()` after a contact saves a new
-  language (catch 2).
-- 5 new tests are in `class-multilingual-tests.php`.
-- **Not yet checked** with Polylang or WPML active, or in a browser. That stays
-  under item 1.
-
-The rest of this section is the proposal it was built from.
-
-The plan's "Links" bullet. The preferences, unsubscribe, browser-view and archive
-pages show in the site's default language, whatever the contact's language or the
-version they got.
-
-Earlier this proposed localizing the URLs in emails, with WPML, Polylang and
-TranslatePress code and a send-language context. That is replaced by the idea
-below (Adrian's): switch the locale when the page is opened. It needs no URL
-changes, no per-plugin code and no send-time state. It avoids WPML's
-different-domain cookie risk, and it works with any multilingual plugin or none.
-
-### Why it works
-
-`templates/managed-page.php` is Groundhogg's own standalone template. It prints
-its own `<html>` and never calls `get_header()`, so every string on these pages is
-the plugin's own gettext.
-
-### What I checked (2026-11-27)
-
-- **The contact is known by `template_redirect` on every sub-page that needs one.**
-  - `get_contactdata()` falls back to `tracking()->get_current_contact()`, which is
-    the tracking cookie (read at `after_setup_theme`, priority 1) or the logged-in
-    user.
-  - Click and open URLs are parsed in the `request` filter, before
-    `template_redirect`.
-  - Browser view and archive already refuse to render without a contact
-    (`Rewrites::template_include()`).
-  - Where no contact is known, the page doesn't show one, so there is nothing to
-    switch.
-- **Browser view renders the version that was sent.** `templates/archive/event.php`
-  builds `new Email( $event->email_id )`, and `Email_Variations::attribute_event()`
-  rewrites that to the variation. So the locale should come from that email's
-  `variation_locale` first, then the contact's.
-  - The same goes for the `emails` sub-page (one email from the archive), if the
-    email is a variation.
-  - `build()` doesn't switch locale itself (only `send()` does), so today the
-    email's own strings, like the footer, show in the default language there.
-- **Translations and `<html lang>` follow the switch, even under Polylang.**
-  - Just-in-time textdomain loading (`_load_textdomain_just_in_time()`) and
-    `get_bloginfo( 'language' )` both use `determine_locale()`.
-  - `WP_Locale_Switcher` filters `determine_locale`. Polylang 3.9.2 doesn't.
-  - So `language_attributes()` in `managed_page_head()` follows the switched
-    locale with nothing extra.
-- **Catch 1: Polylang overrides `get_locale()`.**
-  - `PLL_Frontend_Filters` adds a `locale` filter at priority 10 in
-    `pll_language_defined()`. That is after `WP_Locale_Switcher::init()` added its
-    own, so Polylang's runs last and wins.
-  - So after `switch_to_locale()`, `get_locale()` still returns Polylang's language
-    for the URL, which is the default language on an unprefixed managed page URL.
-  - Anything Groundhogg does on the page that reads `get_locale()` sees the wrong
-    language. That includes `Multilingual::get_site_locale()`, whose comment
-    assumes `get_locale()` is the switched one.
-  - Fix: while switched on a managed page, add a `locale` filter at
-    `PHP_INT_MAX` that returns the switched locale. Compare against
-    `determine_locale()`, not `get_locale()`, when deciding to switch.
-  - WPML isn't installed locally, so its behaviour is unverified.
-- **Catch 2: changing language on the preferences page.**
-  `templates/preferences.php` saves a new locale while rendering, after the switch.
-  So the page that confirms the change would still show in the old language.
-  Switch again right after that save, or the confirmation is in the language the
-  contact just left.
-- **Polylang also does a canonical redirect at `template_redirect` priority 4.**
-  It runs before ours at 9, and it happens today already, so this changes nothing
-  there.
-- **A language with no Groundhogg translation files** falls back to English
-  strings. That is no worse than today.
-
-### Proposal
-
-1. A `Multilingual::switch_for_managed_page()`, hooked to `template_redirect` at
-   priority 8, so it runs before `Rewrites::template_redirect()` (9) and
-   `Tracking`'s (10).
-   - Only when `is_managed_page()` and a contact is known.
-   - Locale: for `browser_view`, the event's email's `variation_locale`. For
-     `emails`, the email's own. Otherwise the contact's locale.
-   - Only if `Multilingual::is_site_locale()` and it differs from
-     `determine_locale()`.
-   - `switch_to_locale()`, plus the late `locale` filter from catch 1.
-   - No restore needed: the request ends with the page.
-2. In the preferences save (`templates/preferences.php`, around line 516), switch
-   to the new locale after it is saved.
-3. A filter `groundhogg/multilingual/managed_page_locale`, so a site can choose
-   another locale or opt out by returning ''.
-4. Leave tracked clicks alone. `Tracking::redirect_to_target()` could localize
-   links to the site's own content, but that is a separate feature.
-
-Size: small. It could ship in 4.13 once it has been checked with Polylang active
-(part of item 1).
-
-Tests (`class-multilingual-tests.php`, with a site language stubbed through the
-`groundhogg/multilingual/site_languages` filter):
-
-- With a contact in a site locale, a managed page switches and `determine_locale()`
-  returns it.
-- A browser view of a variation uses the variation's locale over the contact's.
-- A locale the site doesn't have, or no contact, doesn't switch.
-- A non-managed page doesn't switch.
-
-## 6. Editor UI for filter audiences, order and test weights
+## 5. Editor UI for filter audiences, order and test weights
 
 Agents can already do all of this through `create-` and `update-email-variation`.
 The editor's Variations panel can only add a language or an evenly split test
@@ -284,14 +152,14 @@ Proposal, all inside the existing panel (`VariationsControls` and friends in
   `POST …/variations` accepts an audience. `edit_emails`, the parent's edit lock,
   errors from `update()` passed through as 400s.
 
-`.min.js` is rebuilt by the PhpStorm watchers. One session reported the watcher
-not firing for this file, so check the minified file's timestamp after saving.
+`.min.js` is rebuilt by the PhpStorm watchers, which haven't always fired for this
+file, so check the minified file's timestamp after saving.
 
 Tests: REST tests for the new route (permission, validation, weights over 100,
 a test version refusing an audience). The modal is checked by hand in Chrome on
 groundhogg.dev.
 
-## 7. Weglot (**Decision**)
+## 6. Weglot (**Decision**)
 
 Weglot isn't read today because it uses two-letter codes, not WordPress locales,
 and it translates the page's output rather than loading translations, so
@@ -302,17 +170,17 @@ form was shown in.
 
 Proposal: an adapter in `Multilingual`, using Weglot's helpers (probably
 `weglot_get_languages_available()` and `weglot_get_current_language()`) and a
-code-to-locale map with a filter. Nothing more.
+code-to-locale map with a filter. Nothing more. Managed pages need nothing from
+Weglot, because they switch from the contact's locale.
 
 The helper names are **unverified**: Weglot isn't installed on any local site, and
-plugins.trac.wordpress.org refuses automated reads. Item 5 needs nothing from
-Weglot, because it switches from the contact's locale.
+plugins.trac.wordpress.org refuses automated reads.
 
 Recommendation: do it only if a customer asks. The filters
 (`groundhogg/multilingual/plugin`, `site_languages`, `current_locale`) already
 let a site wire it up in a snippet, which could be a docs article instead.
 
-## 8. Variations for global blocks (**Decision**, recommend no)
+## 7. Variations for global blocks (**Decision**, recommend no)
 
 Adrian was leaning no, and the code agrees: `Email_Variations::create()` refuses
 templates and global blocks. A variation is a full copy of the email, so a global
@@ -328,12 +196,23 @@ language.
 
 1. Item 2: is an admin notice enough, or should the scheduling user also get an email?
 2. Item 4: delete test emails #44 to #47 now or after verification?
-3. Item 5 is built. Ship it in 4.13 once item 1 has checked it with Polylang active,
-   or hold it for a 4.13.x?
-4. Item 7: Weglot adapter, docs article, or nothing?
-5. Item 8: confirm no.
-6. Still open from the plan: A/B tests in core or premium, and whether flows ever
-   declare a winner automatically.
+3. The work committed after the 4.13 version bump (managed pages, closest
+   language, the footer, translation strings, plain text) isn't in a tagged release
+   yet. Ship it in 4.13 once item 1 has checked it with Polylang active, or hold it
+   for a 4.13.x?
+4. Item 6: Weglot adapter, docs article, or nothing?
+5. Item 7: confirm no.
+6. A/B tests are in core and winners are never declared automatically for flows.
+   Those were defaults: confirm them, or move A/B tests to premium beside the Split
+   Test step, or auto-declare a flow's winner after N sends at a confidence
+   threshold?
+7. On a site with more than one language, should the footer also be built again for
+   contacts in the default language? Today they get the saved footer, which is in
+   the language of whoever saved the email.
+8. Add-ons that load their translations into the `groundhogg` text domain: after a
+   locale switch only the last one's folder is reloaded, so the others' strings
+   stay in the site's language. Give add-ons their own text domains, or reload every
+   folder?
 
 ## Conventions for whoever builds this
 
