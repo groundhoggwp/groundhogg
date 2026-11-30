@@ -43,12 +43,12 @@ class Email_Block_Renderer {
 	/**
 	 * Props that aren't kept in the block's comment, see blockCommentProps() in the editor
 	 */
+	const NOT_IN_COMMENT = [ 'advancedStyle', 'type', 'id', 'hide_on_mobile', 'hide_on_desktop', 'hide_in_plain', 'hide_in_browser' ];
+
 	/**
 	 * What a video block shows before it has a video, like videoDefaults in the editor
 	 */
 	const VIDEO_PLACEHOLDER = 'https://placehold.co/600x338/png?text=Video';
-
-	const NOT_IN_COMMENT = [ 'advancedStyle', 'type', 'id', 'hide_on_mobile', 'hide_on_desktop', 'hide_in_plain', 'hide_in_browser' ];
 
 	/**
 	 * Visibility props, which are classes on the block's <td>

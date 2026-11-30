@@ -501,11 +501,6 @@ class Emails_Api extends Base_Object_Api {
 	}
 
 	/**
-	 * Overlay a play button onto a video thumbnail
-	 *
-	 * @param $request
-	 */
-	/**
 	 * The thumbnail of a video with a play button and/or progress bar on it, for the email editor's video block
 	 *
 	 * @param WP_REST_Request $request url, thumbnail, options, refresh
