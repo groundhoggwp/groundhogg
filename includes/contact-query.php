@@ -2123,9 +2123,9 @@ class Contact_Query extends Table_Query {
 					}
 
 					$activity_query = wp_parse_args( $value, [
-						'exclude'    => false,
-						'type'       => 'activity_type',
-						'date_range' => 'between'
+						'exclude'       => false,
+						'activity_type' => '',
+						'date_range'    => 'between'
 					] );
 
 					$activity_query = swap_array_keys( $activity_query, [
@@ -2139,7 +2139,7 @@ class Contact_Query extends Table_Query {
 
 					$eventWhere = $activity_query['exclude'] ? $where->subWhere( 'AND', true ) : $where;
 
-					$alias = $eventWhere->query->joinActivity( $activity_query['type'] );
+					$alias = $eventWhere->query->joinActivity( $activity_query['activity_type'] );
 
 					if ( isset( $activity_query['funnel_id'] ) ) {
 						$eventWhere->equals( "$alias.funnel_id", $activity_query['funnel_id'] );
@@ -2290,7 +2290,20 @@ class Contact_Query extends Table_Query {
 	 */
 	public function joinActivity( $activity_type = '' ) {
 
-		$activity_table_alias = 'activity_' . $activity_type;
+		// Anything other than a plain value (like an array from the request) can't be an activity type
+		$activity_type = is_scalar( $activity_type ) ? (string) $activity_type : '';
+
+		// The alias goes into the SQL as is, so it can only use safe characters.
+		// Types that aren't safe as they are get a hashed alias instead. Safe types that look like a hash
+		// are hashed as well, so two different types never share an alias, and with it a join.
+		$alias_suffix = $activity_type;
+
+		// Lowercase only, as aliases can be case-insensitive. The D modifier stops $ from allowing a trailing newline.
+		if ( ! preg_match( '/^[a-z0-9_]{0,50}$/D', $alias_suffix ) || preg_match( '/^[a-f0-9]{32}$/D', $alias_suffix ) ) {
+			$alias_suffix = md5( $activity_type );
+		}
+
+		$activity_table_alias = 'activity_' . $alias_suffix;
 
 		// only join once per key
 		if ( key_exists( $activity_table_alias, $this->joins ) ) {
