@@ -5355,7 +5355,11 @@
                       : escHTML(name),
                   } )),
                 ],
-                onChange: e => VariationsState.set({ locale: e.target.value }),
+                // again, so Add can be clicked once a language is picked
+                onChange: e => {
+                  VariationsState.set({ locale: e.target.value })
+                  morph()
+                },
               }),
               Button({
                 id       : 'add-variation',
