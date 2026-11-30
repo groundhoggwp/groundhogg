@@ -100,12 +100,24 @@ abstract class Tabbed_Admin_Page extends Admin_Page {
 	/**
 	 * Get the current tab.
 	 *
-	 * @return mixed
+	 * The requested tab only counts when it's one the current user can open. Otherwise, e.g. ?tab=export for someone
+	 * without export_contacts, it's the first tab they can open, so title actions and views for a tab they can't
+	 * see aren't shown.
+	 *
+	 * @return string
 	 */
 	public function get_current_tab() {
-		$tabs = $this->parsed_tabs();
+		$tabs      = array_values( $this->parsed_tabs() );
+		$default   = isset( $tabs[0]['slug'] ) ? $tabs[0]['slug'] : '';
+		$requested = get_request_var( 'tab', $default );
 
-		return get_request_var( 'tab', array_shift( $tabs )['slug'] );
+		foreach ( $tabs as $tab ) {
+			if ( $tab['slug'] === $requested ) {
+				return $requested;
+			}
+		}
+
+		return $default;
 	}
 
 	/**

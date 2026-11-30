@@ -245,14 +245,14 @@ class Tools_Page extends Tabbed_Admin_Page {
 
 		$actions = [];
 
-		if ( $this->get_current_tab() === 'import' ) {
+		if ( $this->get_current_tab() === 'import' && current_user_can( 'import_contacts' ) ) {
 			$actions[] = [
 				'link'   => $this->admin_url( [ 'action' => 'add', 'tab' => 'import' ] ),
 				'action' => esc_html__( 'Import New List', 'groundhogg' ),
 			];
 		}
 
-		if ( $this->get_current_tab() === 'export' ) {
+		if ( $this->get_current_tab() === 'export' && current_user_can( 'export_contacts' ) ) {
 			$actions[] = [
 				'link'   => $this->admin_url( [ 'action' => 'choose_columns', 'tab' => 'export' ] ),
 				'action' => esc_html__( 'Export All Contacts', 'groundhogg' ),
