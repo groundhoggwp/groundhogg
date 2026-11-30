@@ -687,7 +687,7 @@ class Funnels_Page extends Admin_Page {
 	 *
 	 * @return bool|int whether the import was successful or the ID
 	 */
-	public function import_funnel( $import = array() ) {
+	protected function import_funnel( $import = array() ) {
 
 		if ( ! current_user_can( 'import_funnels' ) ) {
 			$this->wp_die_no_access();

@@ -459,6 +459,19 @@ abstract class Admin_Page extends Supports_Errors {
 			return false;
 		}
 
+		// Views are public, non-static and take no arguments. Anything else is a helper, like
+		// Funnels_Page::update_funnels_status( $status ), and must not run from ?action= without a nonce.
+		// Optional parameters count too: import_funnel( $import = [] ) would create an empty flow.
+		try {
+			$ref = new \ReflectionMethod( $this, $method );
+		} catch ( \ReflectionException $e ) {
+			return false;
+		}
+
+		if ( ! $ref->isPublic() || $ref->isStatic() || $ref->getNumberOfParameters() > 0 ) {
+			return false;
+		}
+
 		return true;
 	}
 

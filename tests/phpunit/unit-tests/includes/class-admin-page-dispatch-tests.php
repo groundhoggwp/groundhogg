@@ -20,7 +20,7 @@ class Admin_Page_Dispatch_Tests extends GH_UnitTestCase {
 	}
 
 	public function tearDown(): void {
-		unset( $_REQUEST['action'], $_REQUEST['tab'], $_GET['action'], $_GET['tab'] );
+		unset( $_REQUEST['action'], $_REQUEST['tab'], $_GET['action'], $_GET['tab'], $_REQUEST['static_called'] );
 		parent::tearDown();
 	}
 
@@ -91,6 +91,28 @@ class Admin_Page_Dispatch_Tests extends GH_UnitTestCase {
 			public function ajax_delete() {
 				$this->called[] = 'ajax_delete';
 			}
+
+			// helpers, like Funnels_Page::update_funnels_status( $status ) and import_funnel( $import = [] )
+			public function update_status( $status ) {
+				$this->called[] = 'update_status';
+			}
+
+			public function import_thing( $import = [] ) {
+				$this->called[] = 'import_thing';
+			}
+
+			protected function secret() {
+				$this->called[] = 'secret';
+			}
+
+			private function hidden() {
+				$this->called[] = 'hidden';
+			}
+
+			public static function make() {
+				// the static method can't record on the instance, so it leaves a trace in the request
+				$_REQUEST['static_called'] = true;
+			}
 		};
 	}
 
@@ -133,7 +155,17 @@ class Admin_Page_Dispatch_Tests extends GH_UnitTestCase {
 						'slug' => 'cron',
 						'cap'  => 'manage_options',
 					],
+					// nobody can open it, like Tools › Export for someone without export_contacts
+					[
+						'name' => 'Locked',
+						'slug' => 'locked',
+						'cap'  => 'do_not_allow',
+					],
 				];
+			}
+
+			public function locked_view() {
+				$this->called[] = 'locked_view';
 			}
 
 			public function scripts() {
@@ -222,5 +254,87 @@ class Admin_Page_Dispatch_Tests extends GH_UnitTestCase {
 		$this->request( [ 'tab' => 'cron', 'action' => 'process_cron_install_gh' ] );
 
 		$this->assertSame( [ 'cron_view' ], $this->render( $this->make_tabbed_page() ) );
+	}
+
+	/* ---- #147: helpers that aren't views ------------------------------------------------------------------ */
+
+	public function test_a_public_method_that_needs_an_argument_is_not_run() {
+		// Funnels_Page::update_funnels_status() died with an ArgumentCountError
+		$this->request( [ 'action' => 'update_status' ] );
+
+		$this->assertSame( [ 'view' ], $this->render( $this->make_page() ) );
+	}
+
+	public function test_a_public_method_with_an_optional_argument_is_not_run() {
+		// Funnels_Page::import_funnel() created an empty flow
+		$this->request( [ 'action' => 'import_thing' ] );
+
+		$this->assertSame( [ 'view' ], $this->render( $this->make_page() ) );
+	}
+
+	public function test_protected_and_private_methods_are_not_run() {
+		$this->request( [ 'action' => 'secret' ] );
+		$this->assertSame( [ 'view' ], $this->render( $this->make_page() ) );
+
+		$this->request( [ 'action' => 'hidden' ] );
+		$this->assertSame( [ 'view' ], $this->render( $this->make_page() ) );
+	}
+
+	public function test_a_static_method_is_not_run() {
+		$this->request( [ 'action' => 'make' ] );
+
+		$this->assertSame( [ 'view' ], $this->render( $this->make_page() ) );
+		$this->assertArrayNotHasKey( 'static_called', $_REQUEST );
+	}
+
+	public function test_the_funnels_page_helpers_are_not_views() {
+		$class = new ReflectionClass( \Groundhogg\Admin\Funnels\Funnels_Page::class );
+		$page  = $class->newInstanceWithoutConstructor();
+
+		$is_view_method = new ReflectionMethod( $page, 'is_view_method' );
+		$is_view_method->setAccessible( true );
+
+		$this->assertFalse( $is_view_method->invoke( $page, 'import_funnel' ) );
+		$this->assertFalse( $is_view_method->invoke( $page, 'update_funnels_status' ) );
+
+		// still views
+		$this->assertTrue( $is_view_method->invoke( $page, 'add' ) );
+		$this->assertTrue( $is_view_method->invoke( $page, 'edit' ) );
+
+		$this->assertFalse( $class->getMethod( 'import_funnel' )->isPublic() );
+	}
+
+	/* ---- #154: a tab the user can't open ------------------------------------------------------------------ */
+
+	public function test_a_tab_the_user_cannot_open_falls_back_to_the_first_tab() {
+		$this->request( [ 'tab' => 'locked' ] );
+
+		$page = $this->make_tabbed_page();
+
+		$this->assertSame( 'events', $page->get_current_tab() );
+		$this->assertSame( [ 'view' ], $this->render( $page ) );
+	}
+
+	public function test_an_unknown_tab_falls_back_to_the_first_tab() {
+		$this->request( [ 'tab' => 'nope' ] );
+
+		$this->assertSame( 'events', $this->make_tabbed_page()->get_current_tab() );
+	}
+
+	public function test_an_allowed_tab_is_kept() {
+		$this->request( [ 'tab' => 'cron' ] );
+
+		$this->assertSame( 'cron', $this->make_tabbed_page()->get_current_tab() );
+	}
+
+	public function test_no_tab_is_the_first_tab() {
+		$this->assertSame( 'events', $this->make_tabbed_page()->get_current_tab() );
+	}
+
+	public function test_a_user_who_can_open_no_tab_gets_no_tab() {
+		wp_set_current_user( self::factory()->user->create( [ 'role' => 'subscriber' ] ) );
+		$this->request( [ 'tab' => 'cron' ] );
+
+		$this->assertSame( '', $this->make_tabbed_page()->get_current_tab() );
 	}
 }
