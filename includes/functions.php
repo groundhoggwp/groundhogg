@@ -2787,7 +2787,9 @@ function export_field( $contact, $field = '' ) {
 			if ( $custom_field ) {
 				$return = display_custom_field( $custom_field, $contact, false );
 			} else if ( key_exists( $field, db()->contacts->get_columns() ) ) {
-				$return = display_var( $contact->$field );
+				$value  = $contact->$field;
+				// numbers are exported as they are, display_var() would add a thousands separator to an ID
+				$return = is_int( $value ) || is_float( $value ) ? (string) $value : display_var( $value );
 			} else {
 				// Read meta with get_meta(), a missing key is '' there but false as a property, which displays as "No"
 				$return = display_var( $contact->get_meta( $field ) );

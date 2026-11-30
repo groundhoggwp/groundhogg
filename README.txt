@@ -364,7 +364,7 @@ You can report security bugs through the Patchstack Vulnerability Disclosure Pro
 * FIXED Images, videos and buttons an AI assistant gave rounded corners came out square.
 * FIXED Tooltips could be clipped by their container or run wider than the screen.
 * FIXED Saving a campaign fired `groundhogg/admin/tags/edit` with the campaign's ID, and tag rows had `id="0"`.
-* FIXED Contact exports wrote "No" in fields a contact never had a value for, like Street Address 2, Birthday and the UTM fields.
+* FIXED Contact exports wrote "No" in fields a contact never had a value for, like Street Address 2, Birthday and the UTM fields, and put a thousands separator in large contact IDs.
 * FIXED Tools showed Export All Contacts or Import New List on a blank page to users who can't export or import contacts. A tab you can't open now shows the first tab you can.
 * FIXED PHP 8.4 deprecation notices, one per row, when importing or exporting contacts as CSV.
 * FIXED Messages like the user link notices and a broadcast's "no contacts can receive this" error couldn't be translated.

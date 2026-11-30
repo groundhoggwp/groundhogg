@@ -97,8 +97,17 @@ class Export_Field_Tests extends GH_UnitTestCase {
 		$this->assertSame( 'Shah', export_field( $contact, 'last_name' ) );
 		$this->assertSame( $contact->get_email(), export_field( $contact, 'email' ) );
 		$this->assertEquals( Preferences::CONFIRMED, export_field( $contact, 'optin_status' ) );
-		$this->assertEquals( $contact->get_id(), str_replace( ',', '', export_field( $contact, 'ID' ) ) );
+		$this->assertSame( (string) $contact->get_id(), export_field( $contact, 'ID' ) );
 		$this->assertSame( $contact->date_created, export_field( $contact, 'date_created' ) );
 		$this->assertSame( 'Priya Shah', export_field( $contact, 'full_name' ) );
+	}
+
+	public function test_a_large_id_has_no_thousands_separator() {
+
+		// only the property is read for a table column
+		$stand_in = (object) [ 'ID' => 1234567, 'user_id' => 0 ];
+
+		$this->assertSame( '1234567', export_field( $stand_in, 'ID' ) );
+		$this->assertSame( '0', export_field( $stand_in, 'user_id' ) );
 	}
 }
