@@ -1261,7 +1261,8 @@ class Broadcast extends Base_Object_With_Meta implements Event_Process {
 
 			// a variation goes out through its email, to the contacts it's for, never to a whole list on its own
 			if ( $email->is_variation() ) {
-				throw new SchedulingException( esc_html( sprintf( 'This email is a variation of email #%d. Broadcast that email instead, and each contact gets the version for them.', absint( $email->get_parent_id() ) ) ) );
+				/* translators: %d: the ID of the email the variation belongs to */
+				throw new SchedulingException( esc_html( sprintf( __( 'This email is a variation of email #%d. Broadcast that email instead, and each contact gets the version for them.', 'groundhogg' ), absint( $email->get_parent_id() ) ) ) );
 			}
 		}
 
@@ -1430,7 +1431,8 @@ class Broadcast extends Base_Object_With_Meta implements Event_Process {
 				$broadcast->cancel();
 				$broadcast->delete();
 
-				throw new NoContactsException( sprintf( 'None of the %s matching contacts can receive this broadcast. They are undeliverable, or another plugin or custom code marked them as unmarketable.', number_format_i18n( $num_contacts ) ) );
+				/* translators: %s: number of contacts */
+				throw new NoContactsException( sprintf( __( 'None of the %s matching contacts can receive this broadcast. They are undeliverable, or another plugin or custom code marked them as unmarketable.', 'groundhogg' ), number_format_i18n( $num_contacts ) ) );
 			}
 		}
 

@@ -1314,7 +1314,7 @@ class Settings_Page extends Admin_Page {
 				'id'      => 'gh_disable_page_tracking',
 				'section' => 'page_tracking',
 				'label'   => _x( 'Disable frontend page tracking', 'settings', 'groundhogg' ),
-				'desc'    => 'The journey of your contacts on the frontend of your site, and form impressions, will no longer be tracked.',
+				'desc'    => _x( 'The journey of your contacts on the frontend of your site, and form impressions, will no longer be tracked.', 'settings', 'groundhogg' ),
 				'type'    => 'checkbox',
 				'atts'    => [
 					'label' => __( 'Disable' , 'groundhogg' ),

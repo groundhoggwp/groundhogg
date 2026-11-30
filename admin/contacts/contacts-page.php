@@ -681,9 +681,9 @@ class Contacts_Page extends Admin_Page {
 		$contact->update( [ 'user_id' => $user->ID ] );
 
 		if ( ( new Contact( $contact->get_id() ) )->get_user_id() === $user->ID ) {
-			$this->add_notice( 'success', 'User linked!' );
+			$this->add_notice( 'success', __( 'User linked!', 'groundhogg' ) );
 		} else {
-			$this->add_notice( 'failed', 'That user could not be linked.', 'error' );
+			$this->add_notice( 'failed', __( 'That user could not be linked.', 'groundhogg' ), 'error' );
 		}
 
 		return $contact->admin_link();

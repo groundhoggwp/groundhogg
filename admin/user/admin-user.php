@@ -372,12 +372,12 @@ class Admin_User {
 						'class' => 'display-flex column gap-10'
 					], [
 						html()->checkbox( [
-							'label'   => 'Next-day broadcast results.',
+							'label'   => __( 'Next-day broadcast results.', 'groundhogg' ),
 							'name'    => 'gh_broadcast_results',
 							'checked' => get_user_meta( $profile_user->ID, 'gh_broadcast_results', true )
 						] ),
 						html()->checkbox( [
-							'label'   => 'Monthly & weekly overview.',
+							'label'   => __( 'Monthly & weekly overview.', 'groundhogg' ),
 							'name'    => 'gh_weekly_overview',
 							'checked' => get_user_meta( $profile_user->ID, 'gh_weekly_overview', true )
 						] )
