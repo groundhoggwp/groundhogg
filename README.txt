@@ -364,7 +364,13 @@ You can report security bugs through the Patchstack Vulnerability Disclosure Pro
 * FIXED Images, videos and buttons an AI assistant gave rounded corners came out square.
 * FIXED Tooltips could be clipped by their container or run wider than the screen.
 * FIXED Saving a campaign fired `groundhogg/admin/tags/edit` with the campaign's ID, and tag rows had `id="0"`.
+* FIXED Contact exports wrote "No" in fields a contact never had a value for, like Street Address 2, Birthday and the UTM fields.
+* FIXED Tools showed Export All Contacts or Import New List on a blank page to users who can't export or import contacts. A tab you can't open now shows the first tab you can.
+* FIXED PHP 8.4 deprecation notices, one per row, when importing or exporting contacts as CSV.
+* FIXED Messages like the user link notices and a broadcast's "no contacts can receive this" error couldn't be translated.
+* FIXED The Help page's documentation search tagged its links as coming from an AI assistant.
 * SECURITY Through the REST API, a user who could only view items like tags or emails could change or delete them. A request's query now only finds items, and each change is checked against the user's permissions.
 * SECURITY A contact query filtering by activity could inject SQL through the activity type.
+* SECURITY Admin pages ran internal helpers from a link without a security token, like `?action=import_funnel`, which created an empty flow.
 
 Older versions are in the full changelog on [groundhogg.io](https://groundhogg.io/changelog/).
