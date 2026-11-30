@@ -641,7 +641,9 @@ class Site_Health {
 
 		$public = files()->is_private_dir_public();
 
-		$rules = '<pre style="overflow-x:auto;white-space:pre"><code>' . esc_html( files()->nginx_rules() ) . '</code></pre>';
+		// the admin styles code as inline, with padding and a background, which inside a pre shades each line and
+		// indents the first, so it's a block here
+		$rules = '<pre style="margin:1em 0;white-space:pre"><code style="display:block;overflow-x:auto;padding:12px 16px;margin:0;border-radius:4px;background:rgba(0,0,0,.05);line-height:1.6;tab-size:4">' . esc_html( files()->nginx_rules() ) . '</code></pre>';
 
 		if ( $public === false ) {
 
