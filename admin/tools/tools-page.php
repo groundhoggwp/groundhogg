@@ -1060,7 +1060,7 @@ class Tools_Page extends Tabbed_Admin_Page {
 
 		// Add headers to the file first
 		$pointer = fopen( $file_path, 'w' );
-		fputcsv( $pointer, array_values( $headers ) );
+		fputcsv( $pointer, array_values( $headers ), ',', '"', '\\' );
 		fclose( $pointer );
 
 		Background_Tasks::add( new Export_Contacts_Last_Id( $query, $file_name, $columns ) );

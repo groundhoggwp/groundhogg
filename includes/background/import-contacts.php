@@ -114,7 +114,7 @@ class Import_Contacts extends Task {
 		$this->file      = new \SplFileObject( $this->filePath, 'r' );
 
 		// Advance past the headers
-		$this->headers = clean_csv_headers( $this->file->fgetcsv( $this->delimiter ) );
+		$this->headers = clean_csv_headers( $this->file->fgetcsv( $this->delimiter, '"', '\\' ) );
 
 		if ( $this->position > 0 ) {
 			$this->file->fseek( $this->position );
@@ -126,7 +126,7 @@ class Import_Contacts extends Task {
 		$offset = $this->batch * self::BATCH_LIMIT;
 
 		while ( ! $this->file->eof() && $offset > 0 ) {
-			if ( ! is_blank_csv_row( $this->file->fgetcsv( $this->delimiter ) ) ) {
+			if ( ! is_blank_csv_row( $this->file->fgetcsv( $this->delimiter, '"', '\\' ) ) ) {
 				$offset --;
 			}
 		}
@@ -172,7 +172,7 @@ class Import_Contacts extends Task {
 
 		while ( ! $this->file->eof() && count( $data ) < self::BATCH_LIMIT ) {
 
-			$row = $this->file->fgetcsv( $this->delimiter );
+			$row = $this->file->fgetcsv( $this->delimiter, '"', '\\' );
 
 			if ( is_blank_csv_row( $row ) ) {
 				continue;

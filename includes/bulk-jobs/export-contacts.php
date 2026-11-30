@@ -106,7 +106,7 @@ class Export_Contacts extends Bulk_Job {
 				$line[] = export_field( $contact, $header );
 			}
 
-			fputcsv( $this->fp, $line );
+			fputcsv( $this->fp, $line, ',', '"', '\\' );
 
 			$this->_completed();
 		}
@@ -142,7 +142,7 @@ class Export_Contacts extends Bulk_Job {
 				return export_header_pretty_name( $header, $header_type );
 			}, $headers );
 
-			fputcsv( $fp, $file_headers );
+			fputcsv( $fp, $file_headers, ',', '"', '\\' );
 		}
 
 		// If we have the file name then open the file before we move on.

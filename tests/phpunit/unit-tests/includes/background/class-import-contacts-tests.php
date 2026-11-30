@@ -3,6 +3,7 @@
 use Groundhogg\Background\Import_Contacts;
 use function Groundhogg\count_csv_rows;
 use function Groundhogg\files;
+use function Groundhogg\get_csv_delimiter;
 use function Groundhogg\get_contactdata;
 use function Groundhogg\get_db;
 use function Groundhogg\get_items_from_csv;
@@ -44,7 +45,7 @@ class Import_Contacts_Tests extends GH_UnitTestCase {
 				continue;
 			}
 
-			fputcsv( $handle, $row );
+			fputcsv( $handle, $row, ',', '"', '\\' );
 		}
 
 		rewind( $handle );
@@ -94,6 +95,63 @@ class Import_Contacts_Tests extends GH_UnitTestCase {
 		$this->assertCount( 2, $items );
 		$this->assertSame( 'row4@import-test.example', $items[0]['Email'] );
 		$this->assertSame( 'row5@import-test.example', $items[1]['Email'] );
+	}
+
+	/**
+	 * PHP 8.4 deprecates reading CSV without the escape argument. Passing it must keep the parsing PHP did by default:
+	 * quotes doubled inside a quoted cell, and a backslash before a quote kept as is without ending the cell.
+	 */
+	public function test_quoted_cells_and_backslashes_parse_like_php_defaults_without_deprecations() {
+
+		$contents = <<<'CSV'
+Email,Name,Notes,Path
+a@example.com,"Smith, Jane","She said ""hi""",C:\Users\jane
+b@example.com,Bob,"back\"slash, still one cell","\\server\share"
+
+CSV;
+
+		$name = 'import-test-' . uniqid() . '.csv';
+		$path = files()->get_csv_imports_dir( $name, true );
+		file_put_contents( $path, $contents );
+		$this->files[] = $path;
+
+		$deprecations = [];
+
+		set_error_handler( function ( $errno, $errstr ) use ( &$deprecations ) {
+			$deprecations[] = $errstr;
+
+			return true;
+		}, E_DEPRECATED );
+
+		try {
+			$delimiter = get_csv_delimiter( $path );
+			$count     = count_csv_rows( $path );
+			$items     = get_items_from_csv( $path );
+			$rows      = get_items_from_csv( $path, 1, 1, ',', false );
+		} finally {
+			restore_error_handler();
+		}
+
+		$this->assertSame( [], $deprecations );
+		$this->assertSame( ',', $delimiter );
+		$this->assertSame( 2, $count );
+
+		$this->assertSame( [
+			[
+				'Email' => 'a@example.com',
+				'Name'  => 'Smith, Jane',
+				'Notes' => 'She said "hi"',
+				'Path'  => 'C:\\Users\\jane',
+			],
+			[
+				'Email' => 'b@example.com',
+				'Name'  => 'Bob',
+				'Notes' => 'back\\"slash, still one cell',
+				'Path'  => '\\\\server\\share',
+			],
+		], $items );
+
+		$this->assertSame( [ [ 'b@example.com', 'Bob', 'back\\"slash, still one cell', '\\\\server\\share' ] ], $rows );
 	}
 
 	public function test_the_excel_byte_order_mark_is_not_part_of_the_first_header() {

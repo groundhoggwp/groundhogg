@@ -2426,7 +2426,7 @@ function get_csv_delimiter( $file_path ) {
 	$delimiter  = $delimiters[0];
 
 	foreach ( $delimiters as $d ) {
-		$data_1 = fgetcsv( $handle, 4096, $d );
+		$data_1 = fgetcsv( $handle, 4096, $d, '"', '\\' );
 
 		// an empty file
 		if ( ! is_array( $data_1 ) ) {
@@ -2467,7 +2467,7 @@ function count_csv_rows( $file_path ) {
 
 	// Count records, not lines: a quoted cell can hold line breaks
 	while ( ! $file->eof() ) {
-		if ( ! is_blank_csv_row( $file->fgetcsv( $delimiter ) ) ) {
+		if ( ! is_blank_csv_row( $file->fgetcsv( $delimiter, '"', '\\' ) ) ) {
 			$rows ++;
 		}
 	}
@@ -2537,7 +2537,7 @@ function get_items_from_csv( string $file_path = '', int $rows = 0, int $offset 
 	$file = new \SplFileObject( $file_path, 'r' );
 
 	// Headers are always the first row
-	$header       = clean_csv_headers( $file->fgetcsv( $delimiter ) );
+	$header       = clean_csv_headers( $file->fgetcsv( $delimiter, '"', '\\' ) );
 	$header_count = count( $header );
 
 	if ( ! $header_count ) {
@@ -2551,14 +2551,14 @@ function get_items_from_csv( string $file_path = '', int $rows = 0, int $offset 
 
 	// Advance the file pointer a record at a time, a quoted cell can hold line breaks
 	while ( ! $file->eof() && $offset > 0 ) {
-		if ( ! is_blank_csv_row( $file->fgetcsv( $delimiter ) ) ) {
+		if ( ! is_blank_csv_row( $file->fgetcsv( $delimiter, '"', '\\' ) ) ) {
 			$offset --;
 		}
 	}
 
 	while ( ! $file->eof() && count( $data ) < $rows ) {
 
-		$row = $file->fgetcsv( $delimiter );
+		$row = $file->fgetcsv( $delimiter, '"', '\\' );
 
 		if ( is_blank_csv_row( $row ) ) {
 			continue;

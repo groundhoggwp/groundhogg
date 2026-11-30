@@ -87,7 +87,7 @@ class Export_Contacts_Last_Id extends Export_Contacts {
 				$line[] = export_field( $contact, $column );
 			}
 
-			fputcsv( $this->filePointer, $line );
+			fputcsv( $this->filePointer, $line, ',', '"', '\\' );
 		}
 
 		$this->batch ++;

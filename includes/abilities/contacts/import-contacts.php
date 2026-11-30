@@ -261,7 +261,7 @@ class Import_Contacts extends Ability {
 	protected function check_map( string $file, array $map ) {
 
 		$handle = fopen( $file, 'r' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fopen
-		$headers = $handle ? clean_csv_headers( fgetcsv( $handle, 0, get_csv_delimiter( $file ) ?: ',' ) ) : [];
+		$headers = $handle ? clean_csv_headers( fgetcsv( $handle, 0, get_csv_delimiter( $file ) ?: ',', '"', '\\' ) ) : [];
 
 		if ( $handle ) {
 			fclose( $handle ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose

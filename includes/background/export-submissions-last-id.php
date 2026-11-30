@@ -126,7 +126,7 @@ class Export_Submissions_Last_Id extends Task {
 				continue;
 			}
 
-			fputcsv( $this->filePointer, $line );
+			fputcsv( $this->filePointer, $line, ',', '"', '\\' );
 		}
 
 		$this->batch ++;

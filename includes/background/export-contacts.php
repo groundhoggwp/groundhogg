@@ -138,7 +138,7 @@ class Export_Contacts extends Task {
 				$line[] = export_field( $contact, $column );
 			}
 
-			fputcsv( $this->filePointer, $line );
+			fputcsv( $this->filePointer, $line, ',', '"', '\\' );
 		}
 
 		$this->batch ++;
