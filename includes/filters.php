@@ -1094,18 +1094,6 @@ function safe_css_filter_rgb_to_hex( $content ) {
 }
 
 /**
- * Using inline styles automatically adds &quot; to font families containing a space
- * This will convert them to single quotes so that the kses filter actually works
- *
- * @param $content
- *
- * @return array|string|string[]|null
- */
-function safe_css_font_quotes( $content ) {
-	return preg_replace( '/&quot;(Arial Black|Arial Narrow|Times New Roman|Courier New|Trebuchet MS|Century Gothic|Book Antiqua|Lucida Grande|Lucida Sans|Copperplate Gothic Light)&quot;/', "'$1'", $content );
-}
-
-/**
  * @param $matches
  *
  * @return string
