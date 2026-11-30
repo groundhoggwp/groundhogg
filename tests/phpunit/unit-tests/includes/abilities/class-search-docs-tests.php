@@ -125,6 +125,9 @@ class Search_Docs_Tests extends GH_UnitTestCase {
 
 	public function test_search_leaves_out_developer_docs_and_cleans_up_the_results() {
 
+		// the UTM tags are tested in test_the_links_are_tagged_with_the_medium()
+		add_filter( 'groundhogg/utm_params', '__return_empty_array' );
+
 		$result = $this->run_ability( [ 'search' => 'cron job' ] );
 
 		$this->assertNotWPError( $result );
@@ -152,6 +155,26 @@ class Search_Docs_Tests extends GH_UnitTestCase {
 	public function test_the_troubleshooter_gets_the_same_results() {
 
 		$this->assertSame( $this->run_ability( [ 'search' => 'cron job' ] ), Search_Docs::find( 'cron job' ) );
+	}
+
+	/**
+	 * Links handed to an assistant are tagged utm_medium=ai, the troubleshooter's wp-admin
+	 */
+	public function test_the_links_are_tagged_with_the_medium() {
+
+		$ai    = Search_Docs::find( 'cron job' );
+		$admin = Search_Docs::find( 'cron job', false, 5, 'wp-admin' );
+
+		foreach ( [ 'ai' => $ai, 'wp-admin' => $admin ] as $medium => $result ) {
+
+			$this->assertNotWPError( $result );
+
+			foreach ( array_merge( [ $result['all_docs'] ], wp_list_pluck( $result['results'], 'url' ) ) as $url ) {
+				wp_parse_str( (string) wp_parse_url( $url, PHP_URL_QUERY ), $query );
+				$this->assertSame( $medium, $query['utm_medium'] ?? '', $url );
+				$this->assertSame( 'search-docs', $query['utm_campaign'] ?? '', $url );
+			}
+		}
 	}
 
 	public function test_developer_docs_when_asked_and_the_limit() {

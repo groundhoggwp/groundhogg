@@ -134,7 +134,7 @@ class Help_Page extends Tabbed_Admin_Page {
 		}
 
 		// the same search as the AI assistant's, see groundhogg/search-docs
-		$results = Search_Docs::find( sanitize_text_field( get_post_var( 'query' ) ), false, 8 );
+		$results = Search_Docs::find( sanitize_text_field( get_post_var( 'query' ) ), false, 8, 'wp-admin' );
 
 		if ( is_wp_error( $results ) ) {
 			wp_send_json_error( $results );

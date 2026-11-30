@@ -31,14 +31,16 @@ class Search_Docs extends Ability {
 	const DOCS_URL = 'https://groundhogg.io/documentation/';
 
 	/**
-	 * A link handed to the AI assistant, tagged so groundhogg.io can tell the visit came from an assistant.
+	 * A link to the docs, tagged so groundhogg.io can tell where the visit came from: an AI assistant, or wp-admin when
+	 * the troubleshooter searches.
 	 *
 	 * @param string $url
+	 * @param string $medium 'ai' or 'wp-admin', see docs/utm-links.md
 	 *
 	 * @return string
 	 */
-	protected static function link( string $url ): string {
-		return utm_url( $url, '', 'search-docs', 'ai' );
+	protected static function link( string $url, string $medium = 'ai' ): string {
+		return utm_url( $url, '', 'search-docs', $medium );
 	}
 
 	/**
@@ -156,10 +158,11 @@ class Search_Docs extends Ability {
 	 * @param string $search
 	 * @param bool   $developer whether to include the developer docs
 	 * @param int    $limit
+	 * @param string $medium    the utm_medium of the links, 'wp-admin' when they're shown in the admin
 	 *
 	 * @return array|WP_Error [ results => [ id, title, url, categories, updated, excerpt ][], all_docs => string ]
 	 */
-	public static function find( string $search, bool $developer = false, int $limit = 5 ) {
+	public static function find( string $search, bool $developer = false, int $limit = 5, string $medium = 'ai' ) {
 
 		$docs = self::fetch( 'doc', [
 			'search'   => $search,
@@ -186,7 +189,7 @@ class Search_Docs extends Ability {
 				continue;
 			}
 
-			$results[] = self::describe( $doc, $categories ) + [
+			$results[] = self::describe( $doc, $categories, $medium ) + [
 					'excerpt' => self::text( $doc['excerpt']['rendered'] ?? '' ),
 				];
 
@@ -197,7 +200,7 @@ class Search_Docs extends Ability {
 
 		return [
 			'results'  => $results,
-			'all_docs' => self::link( self::DOCS_URL ),
+			'all_docs' => self::link( self::DOCS_URL, $medium ),
 		];
 	}
 
@@ -233,12 +236,13 @@ class Search_Docs extends Ability {
 	/**
 	 * What every result has: id, title, url, categories and when it was updated
 	 *
-	 * @param array $doc
-	 * @param array $categories id => [ name, slug ]
+	 * @param array  $doc
+	 * @param array  $categories id => [ name, slug ]
+	 * @param string $medium     the utm_medium of the link
 	 *
 	 * @return array
 	 */
-	protected static function describe( array $doc, array $categories ): array {
+	protected static function describe( array $doc, array $categories, string $medium = 'ai' ): array {
 
 		$url = (string) ( $doc['link'] ?? '' );
 
@@ -246,7 +250,7 @@ class Search_Docs extends Ability {
 			'id'         => absint( $doc['id'] ?? 0 ),
 			'title'      => self::text( $doc['title']['rendered'] ?? '' ),
 			// only ever a link to the docs
-			'url'        => self::link( strpos( $url, 'https://groundhogg.io/' ) === 0 ? esc_url_raw( $url ) : self::DOCS_URL ),
+			'url'        => self::link( strpos( $url, 'https://groundhogg.io/' ) === 0 ? esc_url_raw( $url ) : self::DOCS_URL, $medium ),
 			'categories' => array_values( array_filter( array_map( function ( $id ) use ( $categories ) {
 				return $categories[ $id ]['name'] ?? '';
 			}, (array) ( $doc['doc-category'] ?? [] ) ) ) ),

@@ -22,7 +22,8 @@ Values are lower case with hyphens.
 - `email`: notification emails the plugin sends to site admins (branded header and footer, the
   funnels upgrade notice).
 - `ai`: URLs the plugin hands to an AI assistant through the abilities API (`search-docs`). A
-  person clicks them in their AI client, not in wp-admin.
+  person clicks them in their AI client, not in wp-admin. The Help page's troubleshooter runs the
+  same docs search, and its results are tagged `wp-admin`.
 
 ### `utm_campaign`
 
@@ -41,7 +42,7 @@ screen for a short list of core screens (`plugins`, `plugin-install`, `update-co
 groundhogg.io.
 
 Outside wp-admin the campaign is set by the caller: `notification` for notification emails,
-`search-docs` for the docs search ability, `plugins` for the plugin header links.
+`search-docs` for the docs search (the ability and the troubleshooter), `plugins` for the plugin header links.
 
 ## How links get tagged
 
