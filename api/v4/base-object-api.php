@@ -520,7 +520,8 @@ abstract class Base_Object_Api extends Base_Api {
 	 */
 	public function read( WP_REST_Request $request ) {
 
-		$query = $request->get_params();
+		// The request must not be able to turn this into an update or a delete
+		$query = \Groundhogg\read_only_query( $request->get_params() );
 
 		$query = wp_parse_args( $query, [
 			'limit'      => 25,
@@ -616,7 +617,8 @@ abstract class Base_Object_Api extends Base_Api {
 			] );
 		}
 
-		$items = $this->get_db_table()->query( $query );
+		// Only finds the objects, each one is then updated below if the user is allowed to
+		$items = $this->get_db_table()->query( \Groundhogg\read_only_query( $query ) );
 		$items = array_map( [ $this, 'map_raw_object_to_class' ], $items );
 
 		/**
@@ -653,7 +655,8 @@ abstract class Base_Object_Api extends Base_Api {
 	 */
 	public function delete( WP_REST_Request $request ) {
 
-		$query = wp_parse_args( $request->get_params() );
+		// Only finds the objects, each one is then deleted below if the user is allowed to
+		$query = \Groundhogg\read_only_query( $request->get_params() );
 
 		$query = wp_parse_args( $query, [
 			'orderby'    => $this->get_primary_key(),

@@ -157,7 +157,8 @@ class Tasks_Api extends Notes_Api {
 			] );
 		}
 
-		$items = $this->get_db_table()->query( $query );
+		// Only finds the tasks, each one is then completed below if the user is allowed to
+		$items = $this->get_db_table()->query( \Groundhogg\read_only_query( $query ) );
 		$items = array_map_to_class( $items, Task::class );
 
 		/**

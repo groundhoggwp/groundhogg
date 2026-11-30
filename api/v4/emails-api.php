@@ -1160,7 +1160,8 @@ class Emails_Api extends Base_Object_Api {
 	}
 
 	public function read( WP_REST_Request $request ) {
-		$query = $request->get_params();
+		// The request must not be able to turn this into an update or a delete
+		$query = \Groundhogg\read_only_query( $request->get_params() );
 
 		if ( $request->has_param( 'remote_templates' ) ) {
 			unset( $query['remote_templates'] );

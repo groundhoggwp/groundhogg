@@ -938,6 +938,23 @@ function get_request_query( $default = [], $force = [], $accepted_keys = [] ) {
 }
 
 /**
+ * Makes a query that came from a request safe to give to DB::query(), which updates or deletes the matching
+ * rows instead of reading them when the query asks it to.
+ *
+ * @param array|string $query the query from the request, a query string is parsed first as DB::query() would
+ *
+ * @return array the query without the vars that choose the operation or carry the data to write
+ */
+function read_only_query( $query ) {
+
+	$query = wp_parse_args( $query );
+
+	unset( $query['operation'], $query['data'] );
+
+	return $query;
+}
+
+/**
  * Ensures an array
  *
  * @param $array

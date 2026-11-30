@@ -85,7 +85,8 @@ class Email_Api extends Base {
 			return self::ERROR_INVALID_PERMISSIONS();
 		}
 
-		$query = $request->get_param( 'query' ) ? (array) $request->get_param( 'query' ) : [];
+		// The request must not be able to turn this into an update or a delete
+		$query = $request->get_param( 'query' ) ? \Groundhogg\read_only_query( (array) $request->get_param( 'query' ) ) : [];
 
 		$search = $request->get_param( 'q' ) ? $request->get_param( 'q' ) : $request->get_param( 'search' );
 		$search = sanitize_text_field( stripslashes( $search ) );
