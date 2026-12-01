@@ -335,6 +335,7 @@ You can report security bugs through the Patchstack Vulnerability Disclosure Pro
 == Changelog ==
 
 = 4.13.2 (2026-12-01) =
+* ADDED AI assistants can save a group of contacts as a saved search, like customers who opened an email in the last 30 days, and use it later for a broadcast or a flow.
 * TWEAKED AI assistants can show an email block only to some contacts by describing them like a contact search, such as contacts with a tag.
 * FIXED Font weights outside 300 to 700, like 800, showed as 300 in the email editor. The editor now offers every weight from 100 to 900.
 * FIXED Contact filters an AI assistant set on an email block worked when the email was sent, but showed as off in the email editor.

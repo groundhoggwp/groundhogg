@@ -20,6 +20,7 @@ use Groundhogg\Abilities\Contacts\Import_Contacts;
 use Groundhogg\Abilities\Contacts\List_Contact_Notes;
 use Groundhogg\Abilities\Contacts\List_Custom_Fields;
 use Groundhogg\Abilities\Contacts\List_Owners;
+use Groundhogg\Abilities\Contacts\Create_Saved_Search;
 use Groundhogg\Abilities\Contacts\List_Saved_Searches;
 use Groundhogg\Abilities\Contacts\Search_Contacts;
 use Groundhogg\Abilities\Contacts\Sync_Users;
@@ -434,6 +435,7 @@ class Abilities {
 			Add_Custom_Field::class,
 			Update_Custom_Field::class,
 			List_Saved_Searches::class,
+			Create_Saved_Search::class,
 			List_Owners::class,
 			List_Tags::class,
 			Create_Tag::class,
