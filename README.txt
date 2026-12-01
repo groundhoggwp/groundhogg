@@ -370,7 +370,7 @@ You can report security bugs through the Patchstack Vulnerability Disclosure Pro
 * FIXED Messages like the user link notices and a broadcast's "no contacts can receive this" error couldn't be translated.
 * FIXED The Help page's documentation search tagged its links as coming from an AI assistant.
 * SECURITY Through the REST API, a user who could only view items like tags or emails could change or delete them. A request's query now only finds items, and each change is checked against the user's permissions.
-* SECURITY A contact query filtering by activity could inject SQL through the activity type.
+* SECURITY A contact query filtering by activity could inject SQL through the activity type. Credit: Florian Schmidt.
 * SECURITY Admin pages ran internal helpers from a link without a security token, like `?action=import_funnel`, which created an empty flow.
 
 Older versions are in the full changelog on [groundhogg.io](https://groundhogg.io/changelog/).
