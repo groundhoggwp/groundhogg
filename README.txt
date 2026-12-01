@@ -6,7 +6,7 @@ Donate link: https://groundhogg.io/pricing/
 Requires at least: 6.9
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 4.13
+Stable tag: 4.13.1
 License: GPLv3
 License URI: https://www.gnu.org/licenses/gpl.md
 
@@ -22,7 +22,7 @@ Groundhogg's **Flow Editor** makes it the most powerful marketing automation too
 
 Create beautiful flows that convert leads into customers! Your customers will thank you.
 
-[youtube https://youtu.be/HID8m2vRi-A]
+[youtube https://youtu.be/7uIARlDkuRA]
 
 Do your business a favor and switch to Groundhogg.
 
@@ -333,6 +333,10 @@ You can purchase a premium plan for access to support and our premium add-ons & 
 You can report security bugs through the Patchstack Vulnerability Disclosure Program. The Patchstack team helps validate, triage and handle any security vulnerabilities. [Report a security vulnerability.]( https://patchstack.com/database/vdp/9e5fb9d9-417e-4ba2-a0bf-8b7529b7122b )
 
 == Changelog ==
+
+= 4.13.1 (2026-12-01) =
+* ADDED 12 more email-safe fonts in the email editor: Segoe UI, Helvetica Neue, Cambria, Consolas, Lucida Console, Menlo, Gill Sans, Optima, Baskerville, Didot, Avenir and Franklin Gothic Medium.
+* IMPROVED The built-in email fonts fall back to a similar font when a recipient's device doesn't have the first one, and an uploaded font's fallback is picked from a list that shows each font in itself. Emails saved before get the current fallbacks when they're sent.
 
 = 4.13 (2026-11-30) =
 * ADDED Email variations: an email can have other versions of itself, and each contact gets the one meant for them.
