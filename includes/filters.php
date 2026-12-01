@@ -1004,6 +1004,102 @@ function inline_block_tag_styles( $html, $css ) {
 }
 
 /**
+ * A block's settings as JSON for its comment, like JSON.stringify() but with < and > escaped
+ *
+ * Escaping < and > means the settings can never contain --> or <!--, so a value like a video title can't end the
+ * comment early or start another one. The editor writes them the same way, see blockCommentProps().
+ *
+ * @param array|object $settings
+ *
+ * @return string
+ */
+function block_comment_json( $settings ): string {
+	return (string) wp_json_encode( $settings, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG );
+}
+
+/**
+ * Take the block editor's comments out of some content, so they can be sanitized as data rather than as HTML
+ *
+ * Sanitizing a block's comment as HTML breaks its settings: slashes are taken out (so \" becomes " and the JSON is
+ * invalid), -- becomes -, and > becomes &gt;. Instead, a comment whose settings are valid JSON is written again with
+ * block_comment_json(), which keeps every value and can't contain anything that would end the comment. A comment
+ * whose settings aren't valid JSON is left where it is, to be sanitized as before.
+ *
+ * Settings are found like Email_Block_Document does: the comment ends at the first --> after which what follows the
+ * id is valid JSON, so older content with --> inside a value is still read.
+ *
+ * @param string   $content
+ * @param string[] $comments the sanitized comments, by the placeholder that stands in for each
+ *
+ * @return string the content with placeholders
+ */
+function mask_block_comments( string $content, array &$comments ): string {
+
+	$out    = '';
+	$offset = 0;
+	$key    = wp_generate_uuid4();
+
+	while ( preg_match( '/<!--\s*(\/?)\s*([a-z]+):([A-Za-z0-9-]+)(?=[\s{]|-->)/', $content, $match, PREG_OFFSET_CAPTURE, $offset ) ) {
+
+		$start    = $match[0][1];
+		$closing  = $match[1][0] === '/';
+		$type     = $match[2][0];
+		$id       = $match[3][0];
+		$after_id = $start + strlen( $match[0][0] );
+
+		$comment = null;
+		$end     = 0;
+		$search  = $after_id;
+
+		for ( $i = 0; $i < 50; $i ++ ) {
+
+			$close = strpos( $content, '-->', $search );
+
+			if ( $close === false ) {
+				break;
+			}
+
+			$middle = trim( substr( $content, $after_id, $close - $after_id ) );
+
+			if ( $middle === '' ) {
+				$comment = $closing ? "<!--/$type:$id-->" : "<!--$type:$id-->";
+				$end     = $close + 3;
+				break;
+			}
+
+			if ( $closing || $middle[0] !== '{' ) {
+				break;
+			}
+
+			// objects, so {} stays {} rather than becoming []
+			$settings = json_decode( $middle );
+
+			if ( is_object( $settings ) ) {
+				$comment = "<!--$type:$id " . block_comment_json( $settings ) . '-->';
+				$end     = $close + 3;
+				break;
+			}
+
+			$search = $close + 3;
+		}
+
+		if ( $comment === null ) {
+			$out    .= substr( $content, $offset, $after_id - $offset );
+			$offset = $after_id;
+			continue;
+		}
+
+		$placeholder              = '%%gh-block-comment-' . $key . '-' . count( $comments ) . '%%';
+		$comments[ $placeholder ] = $comment;
+
+		$out    .= substr( $content, $offset, $start - $offset ) . $placeholder;
+		$offset = $end;
+	}
+
+	return $out . substr( $content, $offset );
+}
+
+/**
  * Compat for email links and replacements
  *
  * @param $content
@@ -1015,6 +1111,10 @@ function email_kses( $content ) {
 	// KSES does not like RBG values...
 	$content = safe_css_filter_rgb_to_hex( $content );
 	$content = remove_font_family_quotes( $content ); // we'll add them back later
+
+	// the block editor's comments are data, see mask_block_comments()
+	$block_comments = [];
+	$content        = mask_block_comments( (string) $content, $block_comments );
 
 	add_filter( 'wp_kses_allowed_html', __NAMESPACE__ . '\more_allowed_tags' );
 	add_filter( 'safe_style_css', __NAMESPACE__ . '\more_allowed_css' );
@@ -1053,7 +1153,7 @@ function email_kses( $content ) {
 		$content
 	);
 
-	return $content;
+	return strtr( $content, $block_comments );
 }
 
 /**

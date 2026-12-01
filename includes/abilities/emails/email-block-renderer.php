@@ -9,6 +9,7 @@ use Groundhogg\Email_Video_Thumbnail;
 use WP_Error;
 use WP_HTML_Processor;
 use WP_HTML_Tag_Processor;
+use function Groundhogg\block_comment_json;
 use function Groundhogg\get_email_editor_footer;
 use function Groundhogg\html2markdown;
 
@@ -1264,7 +1265,12 @@ class Email_Block_Renderer {
 		$attributes = $this->types()[ $block['type'] ]['attributes'] ?? [];
 		$props      = array_diff_key( $block, array_flip( array_merge( self::NOT_IN_COMMENT, $attributes ) ) );
 
-		return self::json( $props );
+		if ( empty( $props ) ) {
+			return '{}';
+		}
+
+		// < and > escaped, as email_kses() leaves the comment when the email is saved
+		return block_comment_json( self::objects_for_json( $props ) );
 	}
 
 	/**
@@ -1989,11 +1995,13 @@ class Email_Block_Renderer {
 		}
 
 		$block['src']      = $thumbnail['src'];
-		$block['title']    = $thumbnail['title'];
 		$block['provider'] = $thumbnail['provider'];
 
+		// a title given in the spec wins over the video's own
+		$block['title'] = trim( (string) $block['title'] ) ?: $thumbnail['title'];
+
 		if ( ! $block['alt'] ) {
-			$block['alt'] = $thumbnail['title'];
+			$block['alt'] = $block['title'];
 		}
 
 		return $block;

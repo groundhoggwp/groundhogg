@@ -3,6 +3,7 @@
 namespace Groundhogg\Abilities\Emails;
 
 use WP_Error;
+use function Groundhogg\email_kses;
 use function Groundhogg\html2markdown;
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -687,6 +688,23 @@ class Email_Block_Document {
 
 		if ( ! $this->is_valid() ) {
 			return self::error_from( $this->errors, __( 'Sanitizing the content broke some blocks, so nothing was saved. Check the HTML is allowed in emails:', 'groundhogg' ) );
+		}
+
+		// Saving the email sanitizes the content again, comments and all (see Email::sanitize_columns()), so check
+		// every block survives that too, rather than saving an email whose blocks can't be read back
+		$saved = new self( email_kses( trim( $this->html ) ), $this->fragment );
+
+		if ( ! $saved->is_valid() ) {
+			return self::error_from( $saved->errors, __( 'Saving the email would break some blocks, so nothing was saved:', 'groundhogg' ) );
+		}
+
+		$lost = array_diff( $this->order, $saved->order );
+
+		if ( ! empty( $lost ) ) {
+			return self::error_from( array_map( function ( $id ) {
+				/* translators: %s: block id */
+				return sprintf( __( 'Block "%s" can\'t be read back after saving.', 'groundhogg' ), $id );
+			}, array_values( $lost ) ), __( 'Saving the email would break some blocks, so nothing was saved:', 'groundhogg' ) );
 		}
 
 		return true;

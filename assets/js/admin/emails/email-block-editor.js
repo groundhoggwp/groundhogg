@@ -3327,7 +3327,8 @@
       props[prop] = block[prop]
     }
 
-    return JSON.stringify(props)
+    // < and > only appear inside strings, escaped they can't end the comment early (-->), like block_comment_json() in PHP
+    return JSON.stringify(props).replaceAll('<', '\\u003C').replaceAll('>', '\\u003E')
   }
 
   /**
