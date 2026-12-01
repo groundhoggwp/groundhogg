@@ -100,6 +100,8 @@ class Email_Fonts {
 	];
 
 	public function __construct() {
+		// before the @font-face rules are added, so their single family names aren't stacks to refresh
+		add_filter( 'groundhogg/email/the_content', [ $this, 'refresh_font_stacks' ], 9 );
 		add_filter( 'groundhogg/email/the_content', [ $this, 'add_font_faces' ] );
 		add_action( 'update_option_' . self::OPTION, [ $this, 'delete_removed_files' ], 10, 2 );
 	}
@@ -1118,6 +1120,78 @@ class Email_Fonts {
 		}
 
 		return "@media screen {\n" . implode( "\n", $rules ) . "\n}";
+	}
+
+	/**
+	 * Give an email built with blocks the current stack of each built-in and uploaded font it uses
+	 *
+	 * Emails save each font as a whole stack, "Name, fallback, ...", so they work wherever their HTML goes. But the
+	 * stack is the one from when the email was saved, so improvements to the built-in fonts' fallbacks, or a new
+	 * fallback chosen for an uploaded font, wouldn't reach it. A font that isn't known, like a deleted uploaded font,
+	 * keeps the stack it was saved with, fallback and all. HTML emails are written by hand, so they're left alone.
+	 *
+	 * @param string $content the email's HTML
+	 *
+	 * @return string
+	 */
+	public function refresh_font_stacks( $content ) {
+
+		if ( ! is_string( $content ) ) {
+			return $content;
+		}
+
+		$email = the_email();
+
+		if ( $email instanceof Email && $email->get_editor_type() === 'html' ) {
+			return $content;
+		}
+
+		return self::refresh_stacks( $content );
+	}
+
+	/**
+	 * Replace each font-family stack whose first family is a built-in or uploaded font with that font's stack now
+	 *
+	 * Only lists of families are replaced, a single family is left as it is, like the one an @font-face rule names.
+	 * Names that need quotes get them, the way email_kses() leaves saved content.
+	 *
+	 * @param string $html HTML or CSS
+	 *
+	 * @return string
+	 */
+	public static function refresh_stacks( string $html ): string {
+
+		$stacks = [];
+
+		// a built-in font wins when they share a family, like Email_Block_Style::normalize_font()
+		foreach ( self::stacks() as $stack ) {
+			$id = self::font_id( $stack );
+			if ( ! isset( $stacks[ $id ] ) ) {
+				$stacks[ $id ] = $stack;
+			}
+		}
+
+		return (string) preg_replace_callback( '/(font-family\s*:\s*)([^;"}<>]*,[^;"}<>]*)/i', function ( $matches ) use ( $stacks ) {
+
+			$value     = rtrim( $matches[2] );
+			$trailing  = substr( $matches[2], strlen( $value ) );
+			$important = '';
+
+			if ( preg_match( '/\s*!important$/i', $value, $flag ) ) {
+				$important = $flag[0];
+				$value     = substr( $value, 0, - strlen( $flag[0] ) );
+			}
+
+			$stack = $stacks[ self::font_id( $value ) ] ?? null;
+
+			if ( ! $stack ) {
+				return $matches[0];
+			}
+
+			$quoted = substr( restore_font_family_quotes( 'font-family:' . $stack ), strlen( 'font-family:' ) );
+
+			return $matches[1] . $quoted . $important . $trailing;
+		}, $html );
 	}
 
 	/**

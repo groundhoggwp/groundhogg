@@ -283,6 +283,59 @@ class Email_Fonts_Tests extends GH_UnitTestCase {
 		$this->assertSame( 'Arial, sans-serif', $fonts[1]['fallback'] );
 	}
 
+	public function test_refresh_stacks() {
+
+		// a built-in font saved with its old stack gets the stack it has now, quoted like email_kses() leaves it
+		$this->assertSame(
+			'<p style="color: #000;font-family:Palatino, \'Palatino Linotype\', \'Book Antiqua\', \'Times New Roman\', Times, serif;font-size: 16px">x</p>',
+			Email_Fonts::refresh_stacks( '<p style="color: #000;font-family:Palatino, \'Times New Roman\', Times, serif;font-size: 16px">x</p>' )
+		);
+
+		// in CSS too, with !important and whatever ends the rule kept
+		$this->assertSame(
+			'#b-1 p{font-family:Tahoma, Verdana, Geneva, sans-serif !important}#b-2 a{font-family: Verdana, Geneva, sans-serif }',
+			Email_Fonts::refresh_stacks( '#b-1 p{font-family:Tahoma, sans-serif !important}#b-2 a{font-family: Verdana, Geneva, sans-serif }' )
+		);
+
+		// fonts that aren't known keep their stack, a single family isn't a stack, like an @font-face rule's
+		$unknown = '<p style="font-family:Comic Neue, cursive">x</p><style>@font-face { font-family: \'Georgia\'; src: url(x.woff2) }</style>';
+		$this->assertSame( $unknown, Email_Fonts::refresh_stacks( $unknown ) );
+
+		// an uploaded font gets the fallback chosen for it now
+		$this->save_inter();
+		$fonts                = get_option( Email_Fonts::OPTION );
+		$fonts[0]['fallback'] = 'Georgia, serif';
+		update_option( Email_Fonts::OPTION, Email_Fonts::sanitize( $fonts ) );
+
+		$this->assertSame(
+			'<h1 style="font-family:Inter, Georgia, \'Times New Roman\', Times, serif">x</h1>',
+			Email_Fonts::refresh_stacks( '<h1 style="font-family:Inter, Helvetica, Arial, sans-serif">x</h1>' )
+		);
+
+		// once it's deleted, its emails keep the fallback they were saved with
+		update_option( Email_Fonts::OPTION, [] );
+
+		$this->assertSame(
+			'<h1 style="font-family:Inter, Helvetica, Arial, sans-serif">x</h1>',
+			Email_Fonts::refresh_stacks( '<h1 style="font-family:Inter, Helvetica, Arial, sans-serif">x</h1>' )
+		);
+	}
+
+	public function test_html_emails_keep_their_stacks() {
+
+		$html  = '<!DOCTYPE html><html><body><p style="font-family:Palatino, Times New Roman, serif">x</p></body></html>';
+		$email = new \Groundhogg\Email( [ 'title' => 'html', 'subject' => 'html', 'content' => $html ] );
+
+		\Groundhogg\the_email( $email );
+
+		$this->assertSame( $html, ( new Email_Fonts() )->refresh_font_stacks( $html ) );
+
+		// one built with blocks is refreshed
+		\Groundhogg\the_email( new \Groundhogg\Email( [ 'title' => 'blocks', 'subject' => 'blocks', 'content' => '<p>x</p>' ] ) );
+
+		$this->assertStringContainsString( 'Palatino Linotype', ( new Email_Fonts() )->refresh_font_stacks( '<p style="font-family:Palatino, serif">x</p>' ) );
+	}
+
 	public function test_email_guide_lists_the_built_in_fonts() {
 
 		if ( ! function_exists( 'wp_get_ability' ) || ! wp_get_ability( 'groundhogg/get-authoring-guide' ) ) {
