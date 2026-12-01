@@ -651,6 +651,25 @@ class Email extends Base_Object_With_Meta {
 	}
 
 	/**
+	 * The subject line as it goes in the Subject header.
+	 *
+	 * Merge tags return text that's safe to print in HTML, so a post title like "Tom & Jerry's"
+	 * comes back as "Tom &amp; Jerry&#8217;s". The Subject header is plain text and inboxes show
+	 * those entities as written, so they're decoded here. Line breaks are removed because an
+	 * entity like &#10; would otherwise decode to one inside a header.
+	 *
+	 * Don't print this in HTML without escaping it.
+	 *
+	 * @return string
+	 */
+	public function get_subject_header() {
+
+		$subject = html_entity_decode( $this->get_merged_subject_line(), ENT_QUOTES | ENT_HTML5, 'UTF-8' );
+
+		return trim( preg_replace( '/[\r\n]+/', ' ', $subject ) );
+	}
+
+	/**
 	 * What goes in the <title> tag
 	 *
 	 * @return string
@@ -1573,7 +1592,7 @@ class Email extends Base_Object_With_Meta {
 
 		$content = $this->build();
 		$to      = $this->get_to_address();
-		$subject = $this->get_merged_subject_line();
+		$subject = $this->get_subject_header();
 		$headers = $this->get_headers();
 
 		do_action_ref_array( 'groundhogg/email/before_send', [ $this, &$to, &$subject, &$content, &$headers ] );
