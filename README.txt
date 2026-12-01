@@ -334,6 +334,9 @@ You can report security bugs through the Patchstack Vulnerability Disclosure Pro
 
 == Changelog ==
 
+= 4.13.2 (2026-12-01) =
+* FIXED Subject lines showed codes like `&amp;` and `&#8217;` in the inbox when a merge tag's value had an ampersand or apostrophe, like a post title.
+
 = 4.13.1 (2026-12-01) =
 * ADDED 12 more email-safe fonts in the email editor: Segoe UI, Helvetica Neue, Cambria, Consolas, Lucida Console, Menlo, Gill Sans, Optima, Baskerville, Didot, Avenir and Franklin Gothic Medium.
 * IMPROVED The built-in email fonts fall back to a similar font when a recipient's device doesn't have the first one, and an uploaded font's fallback is picked from a list that shows each font in itself. Emails saved before get the current fallbacks when they're sent.
