@@ -47,6 +47,11 @@ class Edit_Email extends Ability {
 	const OPERATIONS = [ 'replace_text', 'set_content', 'set_props', 'add', 'replace', 'move', 'delete', 'replace_html' ];
 
 	/**
+	 * A video block's settings that change what's drawn in its thumbnail, see redraw_video()
+	 */
+	const VIDEO_THUMBNAIL_PROPS = [ 'url', 'thumbnail', 'playButton', 'progressBar', 'darken' ];
+
+	/**
 	 * The operations for emails that aren't built with blocks
 	 */
 	const HTML_OPERATIONS = [ 'replace_text', 'replace_html' ];
@@ -91,7 +96,7 @@ class Edit_Email extends Ability {
 								'op'      => [
 									'type'        => 'string',
 									'enum'        => self::OPERATIONS,
-									'description' => __( '"replace_text": `find` and `replace`, optionally only in `block`; the cheapest way to change wording or a link. It must match exactly once unless `all` is true. It matches the HTML as written, so text split by tags like <strong> won\'t match. Matching text in the block settings (like a button\'s) is changed too. In an email that isn\'t built with blocks it only matches visible text, not tags, attributes or CSS. "replace_html", only for emails that aren\'t built with blocks: `find` and `replace`, an exact piece of the HTML and what to put in its place, like an href="..." or a whole <tr>...</tr>; it must match exactly once unless `all` is true, and tags it opens must be closed. "set_content": `block` and `html`, the new HTML inside the block\'s <td>; the <td> (padding, background) and settings stay. "set_props": `block` and `props`, changes only the given settings in the block\'s comment, null removes one; the email\'s HTML isn\'t rebuilt from them, so this is for settings used when sending (like include_filters or a global block\'s templateId) or only when editing. "add": `blocks` (specs) or `html` with one or more new blocks, and `at`. "replace": `block`, and `blocks` or `html` with the blocks to put in its place; ids of the blocks being replaced can be reused. "move": `block` and `at`, it moves with the blocks inside it. "delete": `block`, and the blocks inside it.', 'groundhogg' ),
+									'description' => __( '"replace_text": `find` and `replace`, optionally only in `block`; the cheapest way to change wording or a link. It must match exactly once unless `all` is true. It matches the HTML as written, so text split by tags like <strong> won\'t match. Matching text in the block settings (like a button\'s) is changed too. In an email that isn\'t built with blocks it only matches visible text, not tags, attributes or CSS. "replace_html", only for emails that aren\'t built with blocks: `find` and `replace`, an exact piece of the HTML and what to put in its place, like an href="..." or a whole <tr>...</tr>; it must match exactly once unless `all` is true, and tags it opens must be closed. "set_content": `block` and `html`, the new HTML inside the block\'s <td>; the <td> (padding, background) and settings stay. "set_props": `block` and `props`, changes only the given settings in the block\'s comment, null removes one; the email\'s HTML isn\'t rebuilt from them, so this is for settings used when sending (like include_filters or a global block\'s templateId) or only when editing. The exception is a video block\'s url, thumbnail, playButton, progressBar or darken: the block is made again with a new thumbnail. "add": `blocks` (specs) or `html` with one or more new blocks, and `at`. "replace": `block`, and `blocks` or `html` with the blocks to put in its place; ids of the blocks being replaced can be reused. "move": `block` and `at`, it moves with the blocks inside it. "delete": `block`, and the blocks inside it.', 'groundhogg' ),
 								],
 								'block'   => $block_schema,
 								'find'    => [
@@ -243,7 +248,14 @@ class Edit_Email extends Ability {
 
 		foreach ( array_values( (array) $input['operations'] ) as $i => $operation ) {
 
-			$operation = $this->render_blocks( $doc, (array) $operation, $context );
+			$operation = (array) $operation;
+			$op        = is_string( $operation['op'] ?? null ) ? $operation['op'] : '';
+
+			$operation = $this->render_blocks( $doc, $operation, $context );
+
+			if ( ! is_wp_error( $operation ) ) {
+				$operation = $this->redraw_video( $doc, $operation, $context );
+			}
 
 			$result = is_wp_error( $operation ) ? $operation : $this->apply( $doc, $operation );
 
@@ -251,7 +263,7 @@ class Edit_Email extends Ability {
 				return new WP_Error(
 					$result->get_error_code(),
 					/* translators: 1: the operation number, 2: the operation, 3: the error */
-					sprintf( __( 'Operation %1$d ("%2$s") failed, so nothing was changed: %3$s', 'groundhogg' ), $i + 1, $operation['op'] ?? '', $result->get_error_message() ),
+					sprintf( __( 'Operation %1$d ("%2$s") failed, so nothing was changed: %3$s', 'groundhogg' ), $i + 1, $op, $result->get_error_message() ),
 					$result->get_error_data()
 				);
 			}
@@ -468,6 +480,75 @@ class Edit_Email extends Ability {
 		$operation['html'] = $rows['html'];
 
 		return $operation;
+	}
+
+	/**
+	 * For "set_props" on a video block that changes what's drawn in its thumbnail, the block made again with the new
+	 * settings and a new thumbnail, as a "replace". set_props alone only changes the block's comment, so the email
+	 * would keep showing the old image.
+	 *
+	 * A new `url` is a different video, so its title (and the alt text, when that was the title) come from it too.
+	 *
+	 * @param Email_Block_Document $doc
+	 * @param array                $operation
+	 * @param array                $context the email's template settings
+	 *
+	 * @return array|WP_Error the operation
+	 */
+	protected function redraw_video( Email_Block_Document $doc, array $operation, array $context ) {
+
+		$id    = $operation['block'] ?? null;
+		$props = $operation['props'] ?? null;
+
+		if ( ( $operation['op'] ?? '' ) !== 'set_props' || ! is_string( $id ) || ! is_array( $props ) || ! $doc->has( $id ) ) {
+			return $operation;
+		}
+
+		if ( $doc->get( $id )['type'] !== 'video' || empty( array_intersect( array_keys( $props ), self::VIDEO_THUMBNAIL_PROPS ) ) ) {
+			return $operation;
+		}
+
+		$renderer = new Email_Block_Renderer( $context, array_diff( $doc->ids(), [ $id ] ) );
+		$spec     = $renderer->specs_of( $doc->html(), [ $id ], false )[ $id ] ?? null;
+
+		if ( ! $spec ) {
+			return $operation;
+		}
+
+		if ( array_key_exists( 'url', $props ) && $props['url'] !== ( $spec['url'] ?? '' ) ) {
+
+			// the alt text followed the old video's title
+			if ( ( $spec['alt'] ?? '' ) === ( $spec['title'] ?? '' ) ) {
+				unset( $spec['alt'] );
+			}
+
+			unset( $spec['title'], $spec['provider'] );
+		}
+
+		foreach ( $props as $key => $value ) {
+			if ( $value === null ) {
+				unset( $spec[ $key ] );
+			} else {
+				$spec[ $key ] = $value;
+			}
+		}
+
+		// without a src the renderer makes the thumbnail, see Email_Block_Renderer::normalize_video()
+		if ( ! array_key_exists( 'src', $props ) ) {
+			unset( $spec['src'] );
+		}
+
+		$rows = $renderer->render_rows( [ $spec ], $doc->get( $id )['parent'] === null );
+
+		if ( is_wp_error( $rows ) ) {
+			return $rows;
+		}
+
+		return [
+			'op'    => 'replace',
+			'block' => $id,
+			'html'  => $rows['html'],
+		];
 	}
 
 	/**

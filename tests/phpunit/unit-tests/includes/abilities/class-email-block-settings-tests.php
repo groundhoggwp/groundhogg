@@ -221,6 +221,127 @@ class Email_Block_Settings_Tests extends GH_UnitTestCase {
 	}
 
 	/*
+	 * set_props on a video block makes its thumbnail again
+	 */
+
+	const OTHER_VIDEO_URL = 'https://www.youtube.com/watch?v=dQw4w9WgXcQ';
+
+	protected function create_video_email( array $video = [] ): int {
+
+		$out = $this->run_ability( 'create-email-template', [
+			'subject' => 'Videos',
+			'blocks'  => [
+				array_merge( [ 'type' => 'video', 'id' => 'v', 'url' => self::VIDEO_URL ], $video ),
+				[ 'type' => 'columns', 'id' => 'cols', 'columns' => [ [ [ 'type' => 'video', 'id' => 'cv', 'url' => self::VIDEO_URL, 'width' => 280 ] ], [] ] ],
+			],
+		] );
+
+		$this->assertNotWPError( $out );
+
+		return $out['id'];
+	}
+
+	protected function set_props( int $id, string $block, array $props ) {
+		return $this->run_ability( 'edit-email', [
+			'email_id'   => $id,
+			'operations' => [ [ 'op' => 'set_props', 'block' => $block, 'props' => $props ] ],
+		] );
+	}
+
+	/**
+	 * The src of a block's image, as saved
+	 */
+	protected function image_of( int $id, string $block ): string {
+		$this->assertSame( 1, preg_match( '/<td id="b-' . $block . '"[^>]*>.*?<img[^>]*src="([^"]+)"/s', ( new Email( $id ) )->get_content(), $img ) );
+
+		return $img[1];
+	}
+
+	public function test_set_props_redraws_a_video_thumbnail() {
+
+		$id = $this->create_video_email();
+
+		foreach ( [ 'v', 'cv' ] as $block ) {
+
+			$before = $this->image_of( $id, $block );
+
+			$out = $this->set_props( $id, $block, [ 'playButton' => [ 'style' => 'pill', 'color' => '#ff0000', 'opacity' => 100 ] ] );
+
+			$this->assertNotWPError( $out );
+			$this->assertSame( [ $block ], array_column( $out['changed'], 'id' ) );
+
+			$after = $this->saved_specs( $id );
+			$image = $this->image_of( $id, $block );
+
+			$this->assertSame( 'pill', $after[ $block ]['playButton']['style'] );
+			$this->assertSame( self::VIDEO_TITLE, $after[ $block ]['title'] );
+			$this->assertNotSame( $before, $image );
+			$this->assertFileExists( files()->get_uploads_dir( 'email-video-thumbnails', wp_basename( $image ) ) );
+		}
+
+		// the one in the column is still in the column, with its own width
+		$this->assertSame( 280, $after['cv']['width'] );
+		$this->assertSame( [ 'cv' ], array_column( $after['cols']['columns'][0], 'id' ) );
+	}
+
+	public function test_set_props_with_a_new_url_gets_that_videos_title() {
+
+		$this->fake_video( self::OTHER_VIDEO_URL, 'The other video' );
+
+		$id = $this->create_video_email();
+
+		$this->assertNotWPError( $this->set_props( $id, 'v', [ 'url' => self::OTHER_VIDEO_URL ] ) );
+
+		$specs = $this->saved_specs( $id );
+
+		$this->assertSame( self::OTHER_VIDEO_URL, $specs['v']['url'] );
+		$this->assertSame( 'The other video', $specs['v']['title'] );
+		$this->assertStringContainsString( 'youtube-dQw4w9WgXcQ-', ( new Email( $id ) )->get_content() );
+		$this->assertStringContainsString( 'alt="The other video"', ( new Email( $id ) )->get_content() );
+	}
+
+	public function test_set_props_keeps_alt_text_that_was_written() {
+
+		$this->fake_video( self::OTHER_VIDEO_URL, 'The other video' );
+
+		$id = $this->create_video_email( [ 'alt' => 'Watch our ad' ] );
+
+		$this->assertNotWPError( $this->set_props( $id, 'v', [ 'url' => self::OTHER_VIDEO_URL, 'darken' => 20 ] ) );
+
+		$content = ( new Email( $id ) )->get_content();
+
+		$this->assertStringContainsString( 'alt="Watch our ad"', $content );
+		$this->assertSame( 20, $this->saved_specs( $id )['v']['darken'] );
+	}
+
+	public function test_set_props_that_dont_change_the_thumbnail_leave_it() {
+
+		$id     = $this->create_video_email();
+		$before = ( new Email( $id ) )->get_content();
+
+		$this->assertNotWPError( $this->set_props( $id, 'v', [ 'title' => 'Renamed' ] ) );
+
+		$after = ( new Email( $id ) )->get_content();
+
+		$this->assertStringContainsString( '"title":"Renamed"', $after );
+
+		// only the comment changed
+		$this->assertSame( preg_replace( '/<!--video:v \{.*?\}-->/', '', $before ), preg_replace( '/<!--video:v \{.*?\}-->/', '', $after ) );
+	}
+
+	public function test_a_video_that_cant_be_redrawn_changes_nothing() {
+
+		$id     = $this->create_video_email();
+		$before = ( new Email( $id ) )->get_content();
+
+		$out = $this->set_props( $id, 'v', [ 'url' => 'https://example.com/not-a-video' ] );
+
+		$this->assertWPError( $out );
+		$this->assertStringContainsString( 'Operation 1 ("set_props") failed', $out->get_error_message() );
+		$this->assertSame( $before, ( new Email( $id ) )->get_content() );
+	}
+
+	/*
 	 * Saving, which the editor's save goes through too
 	 */
 
