@@ -232,6 +232,161 @@ class Create_Saved_Search_Tests extends GH_UnitTestCase {
 		$this->assertCount( 0, Saved_Searches::instance()->get_all() );
 	}
 
+	// --- updating, with the id of an existing saved search --------------------------
+
+	public function test_an_id_replaces_the_filters_of_that_saved_search() {
+
+		$this->make_contact( [ 'customer' ] );
+		$this->make_contact( [ 'customer', 'refunded' ] );
+		$this->make_contact( [ 'vip' ] );
+
+		$first = $this->execute( [
+			'name'            => 'Customers',
+			'tags_include'    => [ 'customer' ],
+			'exclude_segment' => [ 'tags_include' => [ 'refunded' ] ],
+		] );
+
+		$this->assertNotWPError( $first );
+		$this->assertTrue( $first['created'] );
+		$this->assertSame( 1, $first['contact_count'] );
+
+		// No exclude_segment this time, so the old one goes
+		$out = $this->execute( [
+			'id'           => $first['id'],
+			'tags_include' => [ 'customer', 'vip' ],
+		] );
+
+		$this->assertNotWPError( $out );
+		$this->assertFalse( $out['created'] );
+		$this->assertSame( $first['id'], $out['id'] );
+		$this->assertSame( 'Customers', $out['name'] );
+		$this->assertSame( 3, $out['contact_count'] );
+
+		Saved_Searches::$instance = null;
+
+		$saved = Saved_Searches::instance()->get( $first['id'] );
+
+		$this->assertCount( 1, Saved_Searches::instance()->get_all() );
+		$this->assertSame( 'Customers', $saved['name'] );
+		$this->assertSame( $first['id'], $saved['id'] );
+		$this->assertSame( [], $saved['query']['exclude_filters'] );
+		$this->assertSame( 3, $this->count_saved_search( $first['id'] ) );
+	}
+
+	public function test_an_id_with_only_a_name_renames_and_keeps_the_filters() {
+
+		$this->make_contact( [ 'customer' ] );
+
+		$first = $this->execute( [ 'name' => 'Customers', 'tags_include' => [ 'customer' ] ] );
+		$query = Saved_Searches::instance()->get( $first['id'] )['query'];
+
+		$out = $this->execute( [ 'id' => $first['id'], 'name' => 'Paying customers' ] );
+
+		$this->assertNotWPError( $out );
+		$this->assertFalse( $out['created'] );
+		$this->assertSame( 'Paying customers', $out['name'] );
+		$this->assertSame( 1, $out['contact_count'] );
+
+		$saved = Saved_Searches::instance()->get( $first['id'] );
+
+		$this->assertSame( 'Paying customers', $saved['name'] );
+		$this->assertSame( $query, $saved['query'] );
+	}
+
+	public function test_saving_the_same_thing_again_is_not_an_error() {
+
+		$first = $this->execute( [ 'name' => 'Customers', 'tags_include' => [ 'customer' ] ] );
+
+		$out = $this->execute( [ 'id' => $first['id'], 'name' => 'Customers', 'tags_include' => [ 'customer' ] ] );
+
+		$this->assertNotWPError( $out );
+		$this->assertFalse( $out['created'] );
+	}
+
+	public function test_an_id_that_does_not_exist_is_refused() {
+
+		$out = $this->execute( [ 'id' => 'made-up-123', 'name' => 'Customers', 'tags_include' => [ 'customer' ] ] );
+
+		$this->assertWPError( $out );
+		$this->assertSame( 'groundhogg_unknown_saved_search', $out->get_error_code() );
+		$this->assertCount( 0, Saved_Searches::instance()->get_all() );
+	}
+
+	public function test_a_new_saved_search_needs_a_name() {
+
+		$out = $this->execute( [ 'tags_include' => [ 'customer' ] ] );
+
+		$this->assertWPError( $out );
+		$this->assertSame( 'groundhogg_missing_name', $out->get_error_code() );
+	}
+
+	public function test_renaming_to_a_name_another_saved_search_has_is_refused() {
+
+		$customers = $this->execute( [ 'name' => 'Customers', 'tags_include' => [ 'customer' ] ] );
+		$vips      = $this->execute( [ 'name' => 'VIPs', 'tags_include' => [ 'vip' ] ] );
+
+		$out = $this->execute( [ 'id' => $vips['id'], 'name' => 'customers' ] );
+
+		$this->assertWPError( $out );
+		$this->assertSame( 'groundhogg_saved_search_exists', $out->get_error_code() );
+		$this->assertSame( 'VIPs', Saved_Searches::instance()->get( $vips['id'] )['name'] );
+
+		// Its own name is fine
+		$this->assertNotWPError( $this->execute( [ 'id' => $customers['id'], 'name' => 'Customers', 'tags_include' => [ 'vip' ] ] ) );
+	}
+
+	public function test_a_failed_update_leaves_the_saved_search_as_it_was() {
+
+		$first = $this->execute( [ 'name' => 'Customers', 'tags_include' => [ 'customer' ] ] );
+		$saved = Saved_Searches::instance()->get( $first['id'] );
+
+		$out = $this->execute( [ 'id' => $first['id'], 'name' => 'Renamed', 'tags_include' => [ 'no-such-tag' ] ] );
+
+		$this->assertWPError( $out );
+		$this->assertSame( $saved, Saved_Searches::instance()->get( $first['id'] ) );
+	}
+
+	public function test_a_saved_search_cannot_be_built_on_itself() {
+
+		$a = $this->execute( [ 'name' => 'A', 'tags_include' => [ 'customer' ] ] );
+		$b = $this->execute( [ 'name' => 'B', 'saved_search' => $a['id'], 'tags_include' => [ 'vip' ] ] );
+
+		$this->assertNotWPError( $b );
+
+		foreach ( [
+			[ 'saved_search' => $a['id'] ], // itself
+			[ 'saved_search' => $b['id'] ], // B is built on A
+			[ 'tags_include' => [ 'customer' ], 'exclude_segment' => [ 'saved_search' => $b['id'] ] ],
+		] as $segment ) {
+
+			$out = $this->execute( array_merge( [ 'id' => $a['id'] ], $segment ) );
+
+			$this->assertWPError( $out );
+			$this->assertSame( 'groundhogg_saved_search_loop', $out->get_error_code() );
+		}
+
+		$this->assertSame( 'tags', Saved_Searches::instance()->get( $a['id'] )['query']['filters'][0][0]['type'] );
+	}
+
+	public function test_updating_needs_manage_options() {
+
+		$first = $this->execute( [ 'name' => 'Customers', 'tags_include' => [ 'customer' ] ] );
+		$saved = Saved_Searches::instance()->get( $first['id'] );
+
+		$user = self::factory()->user->create( [ 'role' => 'subscriber' ] );
+		get_userdata( $user )->add_cap( 'add_contacts' );
+		wp_set_current_user( $user );
+
+		// Can add one
+		$this->assertNotWPError( $this->execute( [ 'name' => 'VIPs', 'tags_include' => [ 'vip' ] ] ) );
+
+		// But not change one
+		$out = $this->execute( [ 'id' => $first['id'], 'tags_include' => [ 'vip' ] ] );
+
+		$this->assertWPError( $out );
+		$this->assertSame( $saved, Saved_Searches::instance()->get( $first['id'] ) );
+	}
+
 	public function test_a_user_who_cannot_add_contacts_is_refused() {
 
 		wp_set_current_user( self::factory()->user->create( [ 'role' => 'subscriber' ] ) );

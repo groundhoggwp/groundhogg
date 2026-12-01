@@ -24,7 +24,7 @@ class List_Saved_Searches extends Ability {
 
 		return [
 			'label'       => __( 'List Saved Searches', 'groundhogg' ),
-			'description' => __( 'List the saved contact searches (Contacts > Saved Searches in the admin). Use the returned id with groundhogg/search-contacts\' saved_search param. Add one with groundhogg/create-saved-search.', 'groundhogg' ),
+			'description' => __( 'List the saved contact searches (Contacts > Saved Searches in the admin). Use the returned id with groundhogg/search-contacts\' saved_search param. Add or change one with groundhogg/create-saved-search.', 'groundhogg' ),
 
 			'input_schema' => [
 				'type'                 => 'object',
