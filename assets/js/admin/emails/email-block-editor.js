@@ -100,6 +100,8 @@
     globalFonts = [],
     // The editor's own fonts, from Email_Block_Style::FONTS. Uploaded fonts (CustomFonts) are added to these in fonts.
     builtInFonts = [ 'Arial, sans-serif' ],
+    // From Email_Block_Style::FONT_WEIGHTS
+    fontWeights = [ '400', 'normal', 'bold' ],
     customFonts = [],
     canManageFonts = false,
     siteFonts = [],
@@ -113,18 +115,6 @@
   const { TokenList } = Groundhogg
 
   improveTinyMCE({})
-
-  let fontWeights = [
-    '300',
-    '400',
-    '500',
-    '600',
-    '700',
-    'normal',
-    'bold',
-    'bolder',
-  ]
-
 
   const removeQuotes = data => {
     return data.replaceAll(/"|'|(&quot;)/g, '')
@@ -8741,7 +8731,11 @@
 
             className: 'font-control control-input',
             selected : fontWeight,
-            options  : fontWeights.map(i => ( {
+            // a weight saved outside the editor is added, so the select doesn't show another one
+            options  : [
+              ...fontWeights,
+              ...( fontWeight && !fontWeights.includes(`${ fontWeight }`) ? [ `${ fontWeight }` ] : [] ),
+            ].map(i => ( {
               value: i,
               text : i,
             } )),
@@ -13449,6 +13443,11 @@
     block.hide_on_desktop = el.classList.contains('hide-on-desktop')
     block.hide_in_plain = el.classList.contains('hide-in-plain')
     block.hide_in_browser = el.classList.contains('hide-in-browser')
+
+    // contact filters written without the editor, like by an AI assistant, are on when they have no filters_enabled
+    if (typeof block.filters_enabled === 'undefined' && ( block.include_filters?.length || block.exclude_filters?.length )) {
+      block.filters_enabled = true
+    }
 
     return block
   }

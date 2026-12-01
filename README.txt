@@ -335,6 +335,10 @@ You can report security bugs through the Patchstack Vulnerability Disclosure Pro
 == Changelog ==
 
 = 4.13.2 (2026-12-01) =
+* TWEAKED AI assistants can show an email block only to some contacts by describing them like a contact search, such as contacts with a tag.
+* FIXED Font weights outside 300 to 700, like 800, showed as 300 in the email editor. The editor now offers every weight from 100 to 900.
+* FIXED Contact filters an AI assistant set on an email block worked when the email was sent, but showed as off in the email editor.
+* FIXED Switching a block's contact filters off in the email editor didn't stop them from hiding the block when the email was sent.
 * FIXED Subject lines showed codes like `&amp;` and `&#8217;` in the inbox when a merge tag's value had an ampersand or apostrophe, like a post title.
 
 = 4.13.1 (2026-12-01) =

@@ -40,6 +40,7 @@ Colors are hex (`#1e73be`), or `palette:N` for this site's palette colors. Specs
 
 - `advancedStyle`: the block's box. `padding` (a number for every side, `"10px 20px"`, or `{top, right, bottom, left}`; 5 by default), `backgroundColor`, `borderStyle` (`solid`, `dashed`...), `borderColor`, `borderWidth`, `borderRadius`.
 - `hide_on_mobile`, `hide_on_desktop`, `hide_in_plain`, `hide_in_browser`: true to hide it there.
+- `include_condition`: show the block only to contacts in this segment, which takes the same filters as `search-contacts`, like `{"tags_include": ["customer"]}`. `exclude_condition` hides it from contacts in a segment. Blocks read back from an email have these as `include_filters`/`exclude_filters` and `filters_enabled` instead; pass those back unchanged to keep filters made in the editor.
 - `css`: custom CSS for the block, where `selector` stands for the block, like `selector p { letter-spacing: 1px; }`.
 
 Font settings (`p`, `fontStyle`, `style`...) are objects of `fontSize` (pixels), `fontFamily`, `fontWeight`, `lineHeight`, `fontStyle` (`normal`, `italic`), `textTransform` and `color`. `fontFamily` is one of the editor's fonts ({{email_fonts}}), each written with fallbacks for mail apps that don't have it, or a font uploaded on this site (see "This site's design"); others become Arial. `use` takes the name of one of the site's global fonts instead.

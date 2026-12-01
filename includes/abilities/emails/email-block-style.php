@@ -107,6 +107,34 @@ class Email_Block_Style {
 	];
 
 	/**
+	 * Font weights the editor offers, which it gets as `fontWeights`. See normalize_font_weight().
+	 */
+	const FONT_WEIGHTS = [ '100', '200', '300', '400', '500', '600', '700', '800', '900', 'normal', 'bold', 'bolder' ];
+
+	/**
+	 * A font weight the editor offers: numbers are rounded to the nearest hundred from 100 to 900, anything else that
+	 * isn't in FONT_WEIGHTS is dropped
+	 *
+	 * @param mixed $weight
+	 *
+	 * @return string '' if it isn't a weight
+	 */
+	public static function normalize_font_weight( $weight ): string {
+
+		if ( ! is_scalar( $weight ) ) {
+			return '';
+		}
+
+		$weight = strtolower( trim( (string) $weight ) );
+
+		if ( is_numeric( $weight ) ) {
+			return (string) ( min( 9, max( 1, (int) round( (float) $weight / 100 ) ) ) * 100 );
+		}
+
+		return in_array( $weight, self::FONT_WEIGHTS, true ) ? $weight : '';
+	}
+
+	/**
 	 * The built-in font with the same first family as a font stack, like a stack saved before the list changed
 	 *
 	 * @param string $font

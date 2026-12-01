@@ -698,6 +698,25 @@ class Block_Registry {
 	}
 
 	/**
+	 * Whether a block is only shown to contacts matching its filters
+	 *
+	 * Blocks written without the editor may have filters but no `filters_enabled`, which counts as on. Switching
+	 * them off in the editor keeps the filters but saves `filters_enabled: false`.
+	 *
+	 * @param array $block the block props
+	 *
+	 * @return bool
+	 */
+	public static function has_contact_filters( array $block ): bool {
+
+		if ( isset( $block['filters_enabled'] ) && ! $block['filters_enabled'] ) {
+			return false;
+		}
+
+		return isset_not_empty( $block, 'include_filters' ) || isset_not_empty( $block, 'exclude_filters' );
+	}
+
+	/**
 	 * Before a block is rendered
 	 *
 	 * @param array  $block   the block props
@@ -709,7 +728,7 @@ class Block_Registry {
 
 		// handle block visibility
 		// block has visibility filters
-		if ( the_email() && ! the_email()->is_testing() && ( isset_not_empty( $block, 'include_filters' ) || isset_not_empty( $block, 'exclude_filters' ) ) ) {
+		if ( the_email() && ! the_email()->is_testing() && self::has_contact_filters( $block ) ) {
 
 			$contact = the_email()->get_contact();
 

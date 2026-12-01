@@ -288,6 +288,65 @@ class Email_Block_Renderer_Tests extends GH_UnitTestCase {
 		$this->assertStringContainsString( 'line-height: 1.6;font-family:Georgia, \'Times New Roman\', Times, serif;font-weight: normal;font-size: 17px', $out['content'] );
 	}
 
+	public function test_font_weights_are_ones_the_editor_offers() {
+
+		$this->assertSame( '800', Email_Block_Style::normalize_font_weight( 800 ) );
+		$this->assertSame( '700', Email_Block_Style::normalize_font_weight( '650' ) );
+		$this->assertSame( '900', Email_Block_Style::normalize_font_weight( '1000' ) );
+		$this->assertSame( '100', Email_Block_Style::normalize_font_weight( '20' ) );
+		$this->assertSame( 'bold', Email_Block_Style::normalize_font_weight( 'Bold' ) );
+		$this->assertSame( '', Email_Block_Style::normalize_font_weight( 'heavy' ) );
+
+		$out = $this->render( [
+			[ 'type' => 'button', 'id' => 'b1', 'text' => 'Go', 'link' => 'https://example.com', 'style' => [ 'fontWeight' => 850 ] ],
+			[ 'type' => 'button', 'id' => 'b2', 'text' => 'Go', 'link' => 'https://example.com', 'style' => [ 'fontWeight' => 'heavy' ] ],
+		] );
+
+		$specs = $this->renderer()->to_specs( $out['content'] );
+
+		$this->assertSame( '900', (string) $specs[0]['style']['fontWeight'] );
+		// an unknown weight gets the block's default
+		$this->assertStringNotContainsString( 'heavy', $out['content'] );
+	}
+
+	public function test_contact_filters_are_switched_on_for_the_editor() {
+
+		$tag = new \Groundhogg\Tag( [ 'tag_name' => 'customer' ] );
+
+		$out = $this->render( [
+			[ 'type' => 'button', 'id' => 'segment', 'text' => 'Go', 'link' => 'https://example.com', 'include_condition' => [ 'tags_include' => [ 'customer' ] ] ],
+			[ 'type' => 'button', 'id' => 'raw', 'text' => 'Go', 'link' => 'https://example.com', 'exclude_filters' => [ [ [ 'type' => 'tags', 'tags' => [ $tag->get_id() ], 'compare' => 'includes', 'compare2' => 'any' ] ] ] ],
+			[ 'type' => 'button', 'id' => 'off', 'text' => 'Go', 'link' => 'https://example.com', 'filters_enabled' => false, 'include_filters' => [ [ [ 'type' => 'tags', 'tags' => [ $tag->get_id() ], 'compare' => 'includes', 'compare2' => 'any' ] ] ] ],
+		] );
+
+		$blocks = [];
+		foreach ( $this->renderer()->to_specs( $out['content'], false ) as $spec ) {
+			$blocks[ $spec['id'] ] = $spec;
+		}
+
+		// compact specs leave out filters_enabled when it's on, rendering them adds it back
+		$compact = $this->renderer()->specs_of( $out['content'], [ 'raw', 'off' ] );
+		$this->assertArrayNotHasKey( 'filters_enabled', $compact['raw'] );
+		$this->assertFalse( $compact['off']['filters_enabled'] );
+
+		$this->assertTrue( $blocks['segment']['filters_enabled'] );
+		$this->assertNotEmpty( $blocks['segment']['include_filters'] );
+		$this->assertArrayNotHasKey( 'include_condition', $blocks['segment'] );
+
+		$this->assertTrue( $blocks['raw']['filters_enabled'] );
+		$this->assertFalse( $blocks['off']['filters_enabled'] );
+
+		$this->assertTrue( \Groundhogg\Block_Registry::has_contact_filters( $blocks['segment'] ) );
+		$this->assertTrue( \Groundhogg\Block_Registry::has_contact_filters( [ 'include_filters' => $blocks['segment']['include_filters'] ] ) );
+		$this->assertFalse( \Groundhogg\Block_Registry::has_contact_filters( $blocks['off'] ) );
+		$this->assertFalse( \Groundhogg\Block_Registry::has_contact_filters( [ 'filters_enabled' => true ] ) );
+
+		$error = $this->renderer()->render( [ [ 'type' => 'text', 'include_condition' => [ 'tags_include' => [ 'no such tag' ] ] ] ] );
+
+		$this->assertWPError( $error );
+		$this->assertStringContainsString( 'Block 0 has a bad include_condition', $error->get_error_message() );
+	}
+
 	/*
 	 * Problems
 	 */

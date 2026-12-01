@@ -2,6 +2,7 @@
 
 namespace Groundhogg\Abilities\Emails;
 
+use Groundhogg\Abilities\Schemas\Segment_Schema;
 use Groundhogg\Email;
 use Groundhogg\Email_Fonts;
 use Groundhogg\Email_Video_Thumbnail;
@@ -836,6 +837,36 @@ class Email_Block_Renderer {
 			}
 		}
 
+		// Contact filters as a segment, like an if_else step's include_condition/exclude_condition
+		foreach ( [ 'include_condition' => 'include_filters', 'exclude_condition' => 'exclude_filters' ] as $condition => $filters ) {
+
+			unset( $block[ $condition ] );
+
+			if ( empty( $spec[ $condition ] ) ) {
+				continue;
+			}
+
+			$converted = is_array( $spec[ $condition ] ) ? Segment_Schema::to_filters( $spec[ $condition ] ) : new WP_Error( 'invalid', __( 'It must be an object.', 'groundhogg' ) );
+
+			if ( is_wp_error( $converted ) ) {
+				$this->errors[] = sprintf(
+				/* translators: 1: where the block is in the specs, 2: the setting, 3: what's wrong */
+					__( 'Block %1$s has a bad %2$s: %3$s', 'groundhogg' ),
+					$path,
+					$condition,
+					$converted->get_error_message()
+				);
+				continue;
+			}
+
+			$block[ $filters ] = $converted;
+		}
+
+		// Contact filters, which the editor only shows when they're switched on
+		if ( ! isset( $spec['filters_enabled'] ) && ( ! empty( $block['include_filters'] ) || ! empty( $block['exclude_filters'] ) ) ) {
+			$block['filters_enabled'] = true;
+		}
+
 		switch ( $type ) {
 
 			case 'text':
@@ -991,6 +1022,7 @@ class Email_Block_Renderer {
 	 *
 	 * - fontSize as a number of pixels
 	 * - fontFamily as one of the editor's fonts
+	 * - fontWeight as one of the editor's weights
 	 * - `use` can name a global font, and gives its id. Blocks that don't support global fonts get the font's
 	 *   settings instead.
 	 *
@@ -1007,6 +1039,15 @@ class Email_Block_Renderer {
 
 		if ( ! empty( $style['fontFamily'] ) && is_string( $style['fontFamily'] ) ) {
 			$style['fontFamily'] = Email_Block_Style::normalize_font( $style['fontFamily'] );
+		}
+
+		// One of the editor's weights, or the block's default
+		if ( isset( $style['fontWeight'] ) ) {
+			$style['fontWeight'] = Email_Block_Style::normalize_font_weight( $style['fontWeight'] );
+
+			if ( $style['fontWeight'] === '' ) {
+				unset( $style['fontWeight'] );
+			}
 		}
 
 		if ( isset( $style['use'] ) && $style['use'] !== 'custom' ) {
