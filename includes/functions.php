@@ -10589,11 +10589,15 @@ function get_page_context(): array {
 
 		$post = get_queried_object();
 
-		$context['type']      = 'singular';
-		$context['id']        = $post->ID;
-		$context['title']     = get_the_title( $post );
-		$context['url']       = get_permalink( $post );
-		$context['post_type'] = $post->post_type;
+		$context['type'] = 'singular';
+
+		// The queried object can be missing even when the conditional tag is true, like when a plugin changes the main query
+		if ( $post instanceof \WP_Post ) {
+			$context['id']        = $post->ID;
+			$context['title']     = get_the_title( $post );
+			$context['url']       = get_permalink( $post );
+			$context['post_type'] = $post->post_type;
+		}
 
 	} elseif ( is_post_type_archive() ) {
 
@@ -10604,18 +10608,24 @@ function get_page_context(): array {
 
 		$term = get_queried_object();
 
-		$context['type']     = 'taxonomy';
-		$context['taxonomy'] = $term->taxonomy;
-		$context['term_id']  = $term->term_id;
-		$context['term']     = $term->name;
+		$context['type'] = 'taxonomy';
+
+		if ( $term instanceof \WP_Term ) {
+			$context['taxonomy'] = $term->taxonomy;
+			$context['term_id']  = $term->term_id;
+			$context['term']     = $term->name;
+		}
 
 	} elseif ( is_author() ) {
 
 		$author = get_queried_object();
 
-		$context['type']      = 'author';
-		$context['author_id'] = $author->ID;
-		$context['title']     = $author->display_name;
+		$context['type'] = 'author';
+
+		if ( $author instanceof \WP_User ) {
+			$context['author_id'] = $author->ID;
+			$context['title']     = $author->display_name;
+		}
 
 	} elseif ( is_search() ) {
 

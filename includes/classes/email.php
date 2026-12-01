@@ -113,7 +113,8 @@ class Email extends Base_Object_With_Meta {
 			$this->title = $subject;
 		}
 
-		$this->is_template = boolval( $this->is_template );
+		// Preview data can come without the column, and reading it as a property would look for is_template() instead
+		$this->is_template = ! empty( $this->data['is_template'] );
 
 		// Maybe update from the meta message type
 		if ( ! isset_not_empty( $this->data, 'message_type' ) ) {
@@ -316,7 +317,7 @@ class Email extends Base_Object_With_Meta {
 	 * @return bool
 	 */
 	public function is_template() {
-		return (bool) $this->is_template;
+		return ! empty( $this->data['is_template'] );
 	}
 
 	/**

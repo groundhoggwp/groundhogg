@@ -413,6 +413,11 @@ class Extension_Upgrader {
 			}
 		}
 
+		// The store answered with something other than package info
+		if ( ! is_object( $response ) ) {
+			return false;
+		}
+
 		foreach ( [ 'sections', 'banners', 'icons' ] as $attribute ) {
 			$response->$attribute = (array) maybe_unserialize( $response->$attribute ?? [] );
 		}
@@ -423,6 +428,11 @@ class Extension_Upgrader {
 			if ( ( empty( $response->package ) && License_Manager::is_valid( $license_key ) ) || ( ! empty( $response->package ) && ! License_Manager::is_valid( $license_key ) ) ) {
 				License_Manager::check_license( $license_key );
 			}
+		}
+
+		// Without a version there is nothing to compare or show, like when the store doesn't know the product
+		if ( empty( $response->new_version ) ) {
+			return false;
 		}
 
 		$response->slug    = $slug;

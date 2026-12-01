@@ -340,6 +340,10 @@ You can report security bugs through the Patchstack Vulnerability Disclosure Pro
 * FIXED Contact filters an AI assistant set on an email block worked when the email was sent, but showed as off in the email editor.
 * FIXED Switching a block's contact filters off in the email editor didn't stop them from hiding the block when the email was sent.
 * FIXED Subject lines showed codes like `&amp;` and `&#8217;` in the inbox when a merge tag's value had an ampersand or apostrophe, like a post title.
+* FIXED PHP warnings on category, tag and author pages when WordPress couldn't find the term or author being viewed.
+* FIXED PHP warning during plugin update checks when the store didn't send back a version for an extension.
+* FIXED PHP warning in the email editor when merge tags in a block were previewed without any block settings.
+* FIXED PHP notice when previewing an email in the email editor.
 
 = 4.13.1 (2026-12-01) =
 * ADDED 12 more email-safe fonts in the email editor: Segoe UI, Helvetica Neue, Cambria, Consolas, Lucida Console, Menlo, Gill Sans, Optima, Baskerville, Didot, Avenir and Franklin Gothic Medium.

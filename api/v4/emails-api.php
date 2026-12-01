@@ -490,7 +490,13 @@ class Emails_Api extends Base_Object_Api {
 	 */
 	public function render_replacements( \WP_REST_Request $request ) {
 
-		$props = base64_json_decode( $request->get_param( 'props' ) );
+		$props = base64_json_decode( (string) $request->get_param( 'props' ) );
+
+		// Missing or unreadable props decode to null
+		if ( ! is_array( $props ) ) {
+			$props = [];
+		}
+
 		foreach ( $props as $prop => &$value ) {
 			$value = do_replacements( $value );
 		}
