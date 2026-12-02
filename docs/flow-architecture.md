@@ -47,14 +47,14 @@ abilities (MCP/Abilities API). Written for developers and AI sessions picking th
 | Events and queue | `includes/classes/event.php`, `event-queue-item.php`, `includes/queue/event-queue.php`, `event-store-v2.php`, `process-contact-events.php`, `db/event-queue.php`, `db/events.php` |
 | Editor page (PHP) | `admin/funnels/funnels-page.php` (`Funnels_Page`), `funnel-editor.php` (template), `add-funnel.php`, `funnels-table.php`, `simulator.php` |
 | Editor (JS) | `assets/js/admin/funnels/funnel-editor.js`, `funnel-steps.js`, `simulator.js`, `logic-lines.js`; CSS `assets/css/admin/funnel-editor.css` |
-| Script handles | `includes/scripts.php` (`register_admin_scripts()`) |
+| Script handles | `includes/ui/scripts.php` (`register_admin_scripts()`) |
 | REST | `api/v4/funnels-api.php`, `api/v4/steps-api.php`, `api/v4/base-object-api.php` |
 | Flow abilities | `includes/abilities/funnels/*` (create/get/edit/publish/discard/activate/deactivate/list/add-to/simulate), `includes/abilities/schemas/step-type-schema.php`, `segment-schema.php` |
 | Pro step types | groundhogg-pro `includes/steps/{actions,benchmarks,logic}/*`, registered in `includes/plugin.php` `register_funnel_steps()` |
 | Pro editor JS | groundhogg-pro `assets/js/admin/funnel-steps.js` |
 | Pro abilities opt-in | groundhogg-pro `includes/abilities/step-types.php` (`GroundhoggPro\Abilities\Step_Types`) |
-| Add-on scaffolding | `includes/extension.php` (`Groundhogg\Extension`), repo `groundhogg-extension-template` |
-| Templates library | `includes/library.php` (remote, library.groundhogg.io) |
+| Add-on scaffolding | `includes/extensions/extension.php` (`Groundhogg\Extension`), repo `groundhogg-extension-template` |
+| Templates library | `includes/extensions/library.php` (remote, library.groundhogg.io) |
 | Tests | `tests/phpunit/unit-tests/includes/classes/class-step-*`, `class-funnel-editing-tests.php`, `class-step-references-tests.php`, `includes/abilities/*`; Pro `tests/phpunit/unit-tests/test-flow-logic-abilities.php` |
 
 ---
@@ -641,7 +641,7 @@ There are three paths, all ending in `Step::update_meta()`:
 
 ### Locking
 
-- **Edit lock (the whole flow):** `includes/edit-lock.php`, the same system WP uses for posts. Opening the
+- **Edit lock (the whole flow):** `includes/ui/edit-lock.php`, the same system WP uses for posts. Opening the
   editor calls `use_edit_lock( $funnel, false )`: a `_edit_lock` funnel meta of `"<time>:<user>"`, refreshed by
   the heartbeat every 30s, valid for 150s (`wp_check_post_lock_window`). There's no take-over: anyone else gets
   a modal that only lets them exit. The editor releases it on `pagehide` (`sendBeacon` to
@@ -745,7 +745,7 @@ scratchFunnelURL, is_editor: true, pending_deletes, step_references, canvas, deb
 
 ### Scripts
 
-- Handles are registered in `includes/scripts.php` `register_admin_scripts()`:
+- Handles are registered in `includes/ui/scripts.php` `register_admin_scripts()`:
   - `groundhogg-admin-flow-store` (`flow-store.js`) and `groundhogg-admin-flow-canvas` (`flow-canvas.js`),
     which draw the canvas;
   - `groundhogg-admin-funnel-editor` (`funnel-editor.js`), which depends on jquery, the flow canvas, groundhogg-admin,
@@ -1327,7 +1327,7 @@ These are enforced by `class-abilities-schema-tests.php`:
   - Types serialize portable data there: `apply_tag` / `tag_applied` export tag **names**; `send_email`
     embeds the whole email.
   - Download link: `Funnel::export_url()` → `managed_page_url( 'funnels/export/<encrypted id>/' )`, served
-    as `funnel-<slug>.funnel` by `includes/rewrites.php`.
+    as `funnel-<slug>.funnel` by `includes/frontend/rewrites.php`.
   - `legacy_export()` is the old `{ title, steps: [ { title, group, order, type, meta, args } ] }` format.
 - **`Funnel::import( $data )`:**
   1. data with a top-level `title` → `legacy_import()`;

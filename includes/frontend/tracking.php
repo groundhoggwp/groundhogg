@@ -928,7 +928,7 @@ class Tracking {
 
 		if ( is_option_enabled( 'gh_use_js_cookie_method' ) ) {
 
-			include_once __DIR__ . '/../templates/managed-page.php';
+			include_once GROUNDHOGG_PATH . 'templates/managed-page.php';
 
             managed_page_head( esc_html__( 'Processing your request...', 'groundhogg' ), 'tracking_redirect' );
 

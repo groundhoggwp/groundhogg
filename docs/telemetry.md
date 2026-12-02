@@ -9,8 +9,8 @@ site's address, the license key, contacts or what's in emails is ever sent.
 
 | File | What's in it |
 |---|---|
-| `includes/telemetry.php` | `Telemetry`: the flag, opting in, the site ID, the envelope, sending, lifecycle events, milestones, the ability counter, the notification. One instance, `Plugin::instance()->stats_collection`. |
-| `includes/telemetry-snapshot.php` | `Telemetry_Snapshot`: builds the weekly snapshot, one method per section. |
+| `includes/telemetry/telemetry.php` | `Telemetry`: the flag, opting in, the site ID, the envelope, sending, lifecycle events, milestones, the ability counter, the notification. One instance, `Plugin::instance()->stats_collection`. |
+| `includes/telemetry/telemetry-snapshot.php` | `Telemetry_Snapshot`: builds the weekly snapshot, one method per section. |
 | `tests/phpunit/unit-tests/includes/class-telemetry-tests.php` | The tests, with the flag on and off. |
 
 ---

@@ -11,10 +11,10 @@ What is still open or unverified is in `docs/email-variations-follow-ups.md`.
 
 | Piece | Where |
 |---|---|
-| Model, choosing a version, family IDs, create/update/copy/export/import, delete cascade, A/B tests, the broadcast test, editor data | `Groundhogg\Email_Variations`, `includes/email-variations.php` |
-| The site's languages and a contact's language | `Groundhogg\Multilingual`, `includes/multilingual.php` |
-| An email's text as translation strings, and staleness | `Groundhogg\Email_Strings`, `includes/email-strings.php` |
-| The footer built in the language it's sent in | `Block_Registry::footer()`, `includes/block-registry.php` |
+| Model, choosing a version, family IDs, create/update/copy/export/import, delete cascade, A/B tests, the broadcast test, editor data | `Groundhogg\Email_Variations`, `includes/email/email-variations.php` |
+| The site's languages and a contact's language | `Groundhogg\Multilingual`, `includes/email/multilingual.php` |
+| An email's text as translation strings, and staleness | `Groundhogg\Email_Strings`, `includes/email/email-strings.php` |
+| The footer built in the language it's sent in | `Block_Registry::footer()`, `includes/email/block-registry.php` |
 | The AI translate job | `Groundhogg\AI\Jobs\Translate_Email`, `includes/ai/jobs/translate-email.php` |
 | Abilities | `includes/abilities/emails/` (see below), guide sections "Variations" and "A/B tests" in `includes/abilities/guides/email.md` |
 | REST | `api/v4/emails-api.php`, `api/v4/broadcasts-api.php` |

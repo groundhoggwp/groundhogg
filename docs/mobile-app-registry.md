@@ -50,7 +50,7 @@ Browser:
   gets a plain "no access" screen.
 - **The route must never be page-cached.** Send `nocache_headers()` and define `DONOTCACHEPAGE`.
 - Mount it with `add_managed_rewrite_rule( 'app/?$', 'subpage=app' )` alongside the existing archive, preferences
-  and campaigns rules (`includes/rewrites.php`). It reuses the managed page name, which is configurable.
+  and campaigns rules (`includes/frontend/rewrites.php`). It reuses the managed page name, which is configurable.
 
 ---
 

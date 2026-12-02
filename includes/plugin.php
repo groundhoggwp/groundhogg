@@ -390,7 +390,7 @@ class Plugin {
 	private function register_autoloader() {
 		require __DIR__ . '/autoloader.php';
 //		require __DIR__ . '/../vendor/autoload.php';
-//		require __DIR__ . '/overrides.php';
+//		require __DIR__ . '/compat/overrides.php';
 
 		Autoloader::run();
 	}
@@ -418,25 +418,25 @@ class Plugin {
 	private function load_immediate() {
 
 		// Load the email handler
-		include __DIR__ . '/email-services.php';
+		include __DIR__ . '/email/email-services.php';
 
 		// Override wp_mail maybe
-		include __DIR__ . '/pluggable.php';
+		include __DIR__ . '/email/pluggable.php';
 	}
 
 	/**
 	 * Include other files
 	 */
 	private function includes() {
-		require __DIR__ . '/exceptions.php';
-		require __DIR__ . '/polyfill.php';
+		require __DIR__ . '/utils/exceptions.php';
+		require __DIR__ . '/compat/polyfill.php';
 		require __DIR__ . '/functions.php';
-		require __DIR__ . '/kses.php';
-		require __DIR__ . '/edit-lock.php';
+		require __DIR__ . '/utils/kses.php';
+		require __DIR__ . '/ui/edit-lock.php';
 		require __DIR__ . '/filters.php';
-		require __DIR__ . '/tools.php';
-		require __DIR__ . '/better-meta-compat.php';
-		require __DIR__ . '/custom-object-type.php';
+		require __DIR__ . '/ui/tools.php';
+		require __DIR__ . '/compat/better-meta-compat.php';
+		require __DIR__ . '/classes/custom-object-type.php';
 		require __DIR__ . '/cli/bootstrap.php';
 		require __DIR__ . '/ai/actions.php';
 	}

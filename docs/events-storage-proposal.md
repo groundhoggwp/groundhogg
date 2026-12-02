@@ -56,13 +56,13 @@ this list has not been verified line by line.
 - `includes/reporting/new-reports/total-emails-sent.php`: a date range, optionally joined to a campaign.
 - `includes/reporting/new-reports/chart-email-activity.php`: per day.
 - `includes/functions.php`, `num_emails_sent()`
-- `includes/email-variations.php`: `report()` counts by `email_id` across flows and
+- `includes/email/email-variations.php`: `report()` counts by `email_id` across flows and
   broadcasts, and the broadcast test reads `MAX(time)` for the sample.
-- `includes/telemetry-snapshot.php`, `includes/site-health.php`, `includes/notices.php`
+- `includes/telemetry/telemetry-snapshot.php`, `includes/ui/site-health.php`, `includes/ui/notices.php`
 
 **Membership (segment filters)**
 
-- `includes/contact-query.php`: `basic_event_filter()`, `filter_email_received()`
+- `includes/contacts/contact-query.php`: `basic_event_filter()`, `filter_email_received()`
   (with a count and a date range), and the legacy `report` query var.
 
 **One contact's history**
@@ -319,7 +319,7 @@ that is too big after item 2. It would then replace deletion in item 5 for the
 - PHP 7.4 syntax.
 - Commit to `master`, only when Adrian asks. Don't push unprompted.
 - New tables go through the `DB` base class and `Manager`, with a `get_db_version()`
-  and an updater step in `includes/main-updater.php`.
+  and an updater step in `includes/install/main-updater.php`.
 - Long work (backfill, the move) is a background task that works in ID ranges and
   can resume, like `Remove_Duplicate_Events`.
 - Read `docs/flow-architecture.md` before touching the queue.

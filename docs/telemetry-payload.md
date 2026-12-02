@@ -1,7 +1,7 @@
 # Telemetry payload, schema 2
 
 What an opted-in site sends home, where each field comes from, and what that means for the backend that receives it.
-Built in `includes/telemetry.php` and `includes/telemetry-snapshot.php`, behind a flag that is off until the endpoint is
+Built in `includes/telemetry/telemetry.php` and `includes/telemetry/telemetry-snapshot.php`, behind a flag that is off until the endpoint is
 live (see "Feature flag" below). Schema 1 is the old weekly ping to the CRM, which is still what sites send while the
 flag is off. For how the code works, its hooks, and testing and shipping it, see [telemetry.md](telemetry.md).
 
@@ -259,8 +259,8 @@ with its own counts, e.g. orders tracked or courses linked. Each add-on owns its
 
 ## In the plugin
 
-Built in `includes/telemetry.php` (`Telemetry`: identity, sending, lifecycle, the notice) and
-`includes/telemetry-snapshot.php` (`Telemetry_Snapshot`: the sections).
+Built in `includes/telemetry/telemetry.php` (`Telemetry`: identity, sending, lifecycle, the notice) and
+`includes/telemetry/telemetry-snapshot.php` (`Telemetry_Snapshot`: the sections).
 
 - **Sending.** Everything goes to `Telemetry::ENDPOINT`. Override it with the `GROUNDHOGG_TELEMETRY_URL` constant or
   the `groundhogg/telemetry/endpoint` filter. It's sent with `wp_remote_post()`, not `remote_post_json()`, because

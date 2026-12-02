@@ -40,7 +40,7 @@ class Script_Translations_Tests extends GH_UnitTestCase {
 		set_current_screen( 'dashboard' );
 		Plugin::$instance->scripts->register_admin_scripts();
 
-		$source = file_get_contents( GROUNDHOGG_PATH . 'includes/scripts.php' );
+		$source = file_get_contents( GROUNDHOGG_PATH . 'includes/ui/scripts.php' );
 
 		$this->assertSame( 1, preg_match( '/foreach \( \[(.*?)\] as \$handle \) \{\s*wp_set_script_translations\(/s', $source, $list ) );
 		$this->assertGreaterThan( 20, preg_match_all( "/'(groundhogg[a-z0-9-]*)'/", $list[1], $handles ) );

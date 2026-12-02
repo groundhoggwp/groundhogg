@@ -430,7 +430,7 @@ function maybe_install_safe_mode_plugin() {
 		\Groundhogg\files()->filesystem()->mkdir( $mu_plugins_dir, 0755 );
 	}
 
-	$source      = __DIR__ . '/../mu-plugins/safe-mode.php';
+	$source      = GROUNDHOGG_PATH . 'mu-plugins/safe-mode.php';
 	$destination = $mu_plugins_dir . '/groundhogg-safe-mode.php';
 
 	if ( file_exists( $source ) ) {

@@ -9,7 +9,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 /**
- * Shared schema for a Groundhogg License (includes/license-manager.php).
+ * Shared schema for a Groundhogg License (includes/extensions/license-manager.php).
  *
  * Doesn't extend the generic Schema base class - License is always looked up by its key (an
  * external string, not a property on the object itself), and has no optional "include" sections
