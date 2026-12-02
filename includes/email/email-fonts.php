@@ -1146,20 +1146,23 @@ class Email_Fonts {
 			return $content;
 		}
 
-		return self::refresh_stacks( $content );
+		// only the email's own CSS, not the template's, which has its own font lists
+		return self::refresh_stacks( $content, [ 'block-styles' ] );
 	}
 
 	/**
 	 * Replace each font-family stack whose first family is a built-in or uploaded font with that font's stack now
 	 *
-	 * Only lists of families are replaced, a single family is left as it is, like the one an @font-face rule names.
-	 * Names that need quotes get them, the way email_kses() leaves saved content.
+	 * Stacks are replaced in style attributes and <style> elements, or anywhere in CSS that isn't HTML. Only lists of
+	 * families are replaced, a single family is left as it is, like the one an @font-face rule names. Names that need
+	 * quotes get them, the way email_kses() leaves saved content.
 	 *
-	 * @param string $html HTML or CSS
+	 * @param string        $html      HTML or CSS
+	 * @param string[]|null $style_ids only the <style> elements with these ids, or all of them
 	 *
 	 * @return string
 	 */
-	public static function refresh_stacks( string $html ): string {
+	public static function refresh_stacks( string $html, ?array $style_ids = null ): string {
 
 		$stacks = [];
 
@@ -1171,7 +1174,47 @@ class Email_Fonts {
 			}
 		}
 
-		return (string) preg_replace_callback( '/(font-family\s*:\s*)([^;"}<>]*,[^;"}<>]*)/i', function ( $matches ) use ( $stacks ) {
+		// just CSS
+		if ( strpos( $html, '<' ) === false ) {
+			return self::refresh_css_stacks( $html, $stacks );
+		}
+
+		// <style> elements
+		$html = (string) preg_replace_callback( '/(<style\b([^>]*)>)(.*?)(<\/style>)/is', function ( $matches ) use ( $stacks, $style_ids ) {
+
+			if ( $style_ids !== null ) {
+				$id = preg_match( '/\bid\s*=\s*["\']?([^"\'\s>]+)/i', $matches[2], $id_match ) ? $id_match[1] : '';
+
+				if ( ! in_array( $id, $style_ids, true ) ) {
+					return $matches[0];
+				}
+			}
+
+			return $matches[1] . self::refresh_css_stacks( $matches[3], $stacks ) . $matches[4];
+		}, $html );
+
+		// style attributes, whose value can't have the quote around it in it
+		return (string) preg_replace_callback( '/(\sstyle\s*=\s*)(["\'])(.*?)\2/is', function ( $matches ) use ( $stacks ) {
+			return $matches[1] . $matches[2] . self::refresh_css_stacks( $matches[3], $stacks ) . $matches[2];
+		}, $html );
+	}
+
+	/**
+	 * refresh_stacks() for CSS
+	 *
+	 * A value is only replaced when it's read to its end, so a family list is never cut in two.
+	 *
+	 * @param string   $css
+	 * @param string[] $stacks the stacks by font id
+	 *
+	 * @return string
+	 */
+	protected static function refresh_css_stacks( string $css, array $stacks ): string {
+
+		// a value is everything up to the ; or } that ends it, with quoted names, like "Helvetica Neue", in one piece
+		$value = '(?:[^;"\'{}<>]|"[^"]*"|\'[^\']*\')*';
+
+		return (string) preg_replace_callback( "/(font-family\s*:\s*)($value,$value)(?=;|}|$)/i", function ( $matches ) use ( $stacks ) {
 
 			$value     = rtrim( $matches[2] );
 			$trailing  = substr( $matches[2], strlen( $value ) );
@@ -1191,7 +1234,7 @@ class Email_Fonts {
 			$quoted = substr( restore_font_family_quotes( 'font-family:' . $stack ), strlen( 'font-family:' ) );
 
 			return $matches[1] . $quoted . $important . $trailing;
-		}, $html );
+		}, $css );
 	}
 
 	/**

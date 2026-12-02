@@ -336,6 +336,36 @@ class Email_Fonts_Tests extends GH_UnitTestCase {
 		$this->assertStringContainsString( 'Palatino Linotype', ( new Email_Fonts() )->refresh_font_stacks( '<p style="font-family:Palatino, serif">x</p>' ) );
 	}
 
+	public function test_quoted_names_in_css_are_part_of_the_stack() {
+
+		// a double-quoted name in CSS used to end the match, so only the start of the list was replaced
+		$this->assertSame(
+			'body{font-family: Tahoma, Verdana, Geneva, sans-serif;}',
+			Email_Fonts::refresh_stacks( 'body{font-family: Tahoma, "Helvetica Neue", Helvetica, sans-serif;}' )
+		);
+
+		$html = '<style id="block-styles">#b-1 p{font-family: Tahoma, "Lucida Sans", sans-serif}</style><p style="font-family:Tahoma, \'Segoe UI\', sans-serif">x</p>';
+
+		$this->assertSame(
+			'<style id="block-styles">#b-1 p{font-family: Tahoma, Verdana, Geneva, sans-serif}</style><p style="font-family:Tahoma, Verdana, Geneva, sans-serif">x</p>',
+			Email_Fonts::refresh_stacks( $html )
+		);
+	}
+
+	public function test_template_styles_are_left_alone_when_sent() {
+
+		\Groundhogg\the_email( new \Groundhogg\Email( [ 'title' => 'blocks', 'subject' => 'blocks', 'content' => '<p>x</p>' ] ) );
+
+		$template = '<style id="global-styles">body{font-family: Arial, "Helvetica Neue", Helvetica, sans-serif;}</style>'
+		            . '<style id="archive">.archive-header h1{font-family: \'system-ui\', Arial, "Helvetica Neue", Helvetica, sans-serif;}</style>';
+		$email    = '<style id="block-styles">#b-1 p{font-family:Palatino, serif}</style><p style="font-family:Palatino, serif">x</p>';
+
+		$out = ( new Email_Fonts() )->refresh_font_stacks( $template . $email );
+
+		$this->assertStringStartsWith( $template, $out );
+		$this->assertSame( 2, substr_count( $out, 'Palatino Linotype' ) );
+	}
+
 	public function test_email_guide_lists_the_built_in_fonts() {
 
 		if ( ! function_exists( 'wp_get_ability' ) || ! wp_get_ability( 'groundhogg/get-authoring-guide' ) ) {

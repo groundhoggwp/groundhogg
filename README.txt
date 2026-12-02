@@ -342,6 +342,7 @@ You can report security bugs through the Patchstack Vulnerability Disclosure Pro
 * FIXED Switching a block's contact filters off in the email editor didn't stop them from hiding the block when the email was sent.
 * FIXED Subject lines showed codes like `&amp;` and `&#8217;` in the inbox when a merge tag's value had an ampersand or apostrophe, like a post title.
 * FIXED Saving an email broke a block whose settings had a double quote in them, like a video whose title is in quotes, and the block showed up in the email as text. Saving also changed `--` and `>` in settings like a block's custom CSS.
+* FIXED Since 4.13.1, emails built with blocks had a broken base font, and the subject and preview text above an email's browser view showed in the browser's default font.
 * FIXED When an AI assistant changed a video block's play button, progress bar or link, the email kept showing the old thumbnail.
 * FIXED PHP warnings on category, tag and author pages when WordPress couldn't find the term or author being viewed.
 * FIXED PHP warning during plugin update checks when the store didn't send back a version for an extension.
