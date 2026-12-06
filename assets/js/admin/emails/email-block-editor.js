@@ -2844,7 +2844,18 @@
     }
 
     /**
+     * Cache keys with a block-preview request in progress
+     *
+     * @type {Set<string>}
+     */
+    const inFlight = new Set()
+
+    /**
      * Gets the dynamic content from the API
+     *
+     * The debouncer is shared by every block of this type, so a later call replaces an earlier block's
+     * pending fetch. That block is fetched on a later pass: morphContent() re-renders after each fetch,
+     * which calls DynamicContent() again for every block still uncached.
      *
      * @param block
      */
@@ -2852,24 +2863,42 @@
 
       let cacheKey = generateCacheKey(block)
 
-      // don't if already has data in the cache
-      if (dynamicContentCache.has(cacheKey)) {
+      // don't if already has data in the cache, or a request for it is already running
+      if (dynamicContentCache.has(cacheKey) || inFlight.has(cacheKey)) {
         return
       }
 
-      setIsGeneratingHTML(true)
-      let blockContent = renderBlocksHTML([block])
-      setIsGeneratingHTML(false)
+      inFlight.add(cacheKey)
 
-      let { content = '' } = await post(`${ EmailsStore.route }/block-preview/`, {
-        html: blockContent,
-      })
+      try {
 
-      // extract rendered content from within wrapper <td>.
-      content = Div({}, content).querySelector(`td#b-${ block.id }`).innerHTML
-      content = parseContent(content, block)
-      dynamicContentCache.set(block.id, content)
-      dynamicContentCache.set(cacheKey, content)
+        let blockContent
+
+        let wasGenerating = isGeneratingHTML()
+        setIsGeneratingHTML(true)
+
+        try {
+          blockContent = renderBlocksHTML([block])
+        }
+        finally {
+          setIsGeneratingHTML(wasGenerating)
+        }
+
+        let { content = '' } = await post(`${ EmailsStore.route }/block-preview/`, {
+          html: blockContent,
+        })
+
+        // extract rendered content from within wrapper <td>.
+        content = Div({}, content).querySelector(`td#b-${ block.id }`).innerHTML
+        content = parseContent(content, block)
+        dynamicContentCache.set(block.id, content)
+        dynamicContentCache.set(cacheKey, content)
+      }
+      finally {
+        // cleared even on failure so the block can be fetched again on a later render
+        inFlight.delete(cacheKey)
+      }
+
       morphContent()
     }, 1000)
 
@@ -2887,8 +2916,11 @@
         return parseContent(dynamicContentCache.get(cacheKey), block)
       }
 
-      // fetch the dynamic content
-      fetchDynamicContent(block)
+      // fetch the dynamic content, but never while generating HTML: fetchDynamicContent() renders the block's
+      // html() itself, and an html() that calls DynamicContent() would queue the next request from inside this one
+      if (!isGeneratingHTML()) {
+        fetchDynamicContent(block)
+      }
 
       // use most recent cached value instead
       return Div({
@@ -14105,6 +14137,7 @@
     BlockRegistry,
     registerBlock,
     registerDynamicBlock,
+    isGeneratingHTML,
     getActiveBlock,
     isActiveBlock,
     isEditing,
