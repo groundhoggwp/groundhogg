@@ -241,6 +241,32 @@ function is_groundhogg_io_url( $url ) {
 }
 
 /**
+ * Whether this site is groundhogg.io itself, or one of its subdomains, which run Groundhogg too.
+ * Their links to groundhogg.io are internal links, not visits from someone's install, so they aren't tagged.
+ *
+ * @return bool
+ */
+function is_groundhogg_io_site() {
+	return is_groundhogg_io_url( home_url() ) || is_groundhogg_io_url( site_url() );
+}
+
+/**
+ * Whether a URL points at this site's own host.
+ *
+ * @param string $url
+ *
+ * @return bool
+ */
+function is_own_site_url( $url ) {
+	$host = strtolower( (string) wp_parse_url( (string) $url, PHP_URL_HOST ) );
+
+	return $host && in_array( $host, [
+			strtolower( (string) wp_parse_url( home_url(), PHP_URL_HOST ) ),
+			strtolower( (string) wp_parse_url( site_url(), PHP_URL_HOST ) ),
+		], true );
+}
+
+/**
  * Lower case, hyphenated value for a UTM parameter.
  *
  * @param string $value
@@ -304,13 +330,15 @@ function utm_campaign_for_screen() {
  */
 function utm_params( $params, $url ) {
 
-	$params = wp_parse_args( array_filter( $params ), [
+	// groundhogg.io runs Groundhogg too, and its links to itself are internal
+	$params = is_groundhogg_io_site() ? [] : wp_parse_args( array_filter( $params ), [
 		'utm_source' => 'groundhogg-plugin',
 		'utm_medium' => 'wp-admin',
 	] );
 
 	/**
 	 * Filter the UTM parameters added to links to groundhogg.io. Return an empty array to leave links untagged.
+	 * The array is empty on groundhogg.io itself (and its subdomains).
 	 *
 	 * @param array  $params utm_* => value
 	 * @param string $url    the URL being tagged
@@ -321,8 +349,8 @@ function utm_params( $params, $url ) {
 /**
  * Add UTM parameters to a link to groundhogg.io, see docs/utm-links.md.
  *
- * Other hosts are returned unchanged, as are URLs that already carry someone else's utm_source.
- * Parameters already in the URL are kept, except an older scheme of ours, which is replaced.
+ * Other hosts and this site's own links are returned unchanged, as are URLs that already carry someone else's
+ * utm_source. Parameters already in the URL are kept, except an older scheme of ours, which is replaced.
  *
  * @param string $url
  * @param string $content  the placement, e.g. 'upgrade-button'
@@ -333,9 +361,11 @@ function utm_params( $params, $url ) {
  */
 function utm_url( $url, $content = '', $campaign = '', $medium = 'wp-admin' ) {
 
-	if ( ! is_groundhogg_io_url( $url ) ) {
+	if ( ! is_groundhogg_io_url( $url ) || is_own_site_url( $url ) ) {
 		return $url;
 	}
+
+	$original = $url;
 
 	wp_parse_str( (string) wp_parse_url( $url, PHP_URL_QUERY ), $existing );
 
@@ -356,6 +386,11 @@ function utm_url( $url, $content = '', $campaign = '', $medium = 'wp-admin' ) {
 		'utm_campaign' => utm_slug( $campaign ?: utm_campaign_for_screen() ),
 		'utm_content'  => utm_slug( $content ),
 	], $url );
+
+	if ( empty( $params ) ) {
+		// tagging is off, so an older scheme stays as it was too
+		return $original;
+	}
 
 	$params = array_diff_key( array_filter( $params ), $existing );
 

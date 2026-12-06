@@ -29,6 +29,8 @@ class Utm_Links_Tests extends GH_UnitTestCase {
 
 		set_current_screen( 'front' );
 		remove_all_filters( 'groundhogg/utm_params' );
+		remove_all_filters( 'pre_option_home' );
+		remove_all_filters( 'pre_option_siteurl' );
 
 		parent::tearDown();
 	}
@@ -37,6 +39,84 @@ class Utm_Links_Tests extends GH_UnitTestCase {
 		wp_parse_str( (string) wp_parse_url( $url, PHP_URL_QUERY ), $query );
 
 		return $query;
+	}
+
+	/**
+	 * Pretend this site is at $url, e.g. groundhogg.io itself
+	 */
+	protected function site_is( string $url ) {
+		add_filter( 'pre_option_home', function () use ( $url ) {
+			return $url;
+		} );
+		add_filter( 'pre_option_siteurl', function () use ( $url ) {
+			return $url;
+		} );
+	}
+
+	/**
+	 * The hrefs to groundhogg.io in some HTML
+	 */
+	protected function groundhogg_io_hrefs( string $html ): array {
+		preg_match_all( '/href=["\']([^"\']*groundhogg\.io[^"\']*)/', $html, $hrefs );
+
+		return array_map( 'html_entity_decode', $hrefs[1] );
+	}
+
+	public function test_nothing_is_tagged_on_groundhogg_io_itself() {
+		set_current_screen( 'dashboard' );
+
+		foreach ( [ 'https://groundhogg.io', 'https://www.groundhogg.io', 'https://my.groundhogg.io' ] as $site ) {
+			remove_all_filters( 'pre_option_home' );
+			remove_all_filters( 'pre_option_siteurl' );
+			$this->site_is( $site );
+
+			foreach ( [
+				'https://groundhogg.io/pricing/',
+				'https://help.groundhogg.io/article/1/',
+				// an add-on's header keeps its old scheme as it was
+				'https://www.groundhogg.io/downloads/woocommerce/?utm_source=wp-plugins&utm_campaign=plugin-uri&utm_medium=wp-dash',
+			] as $url ) {
+				$this->assertSame( $url, utm_url( $url, 'x', 'y' ), "$url on $site" );
+			}
+
+			$html = '<a href="https://groundhogg.io/doc/x/">Docs</a>';
+			$this->assertSame( $html, \Groundhogg\utm_links_in_html( $html, 'notice-1', 'notifications' ) );
+			$this->assertSame( [], \Groundhogg\utm_params( [], 'https://groundhogg.io/' ), "script params on $site" );
+		}
+	}
+
+	public function test_links_to_the_sites_own_host_are_never_tagged() {
+		$this->site_is( 'https://groundhogg.io' );
+
+		// even when a filter turns tagging back on
+		add_filter( 'groundhogg/utm_params', function () {
+			return [ 'utm_source' => 'groundhogg-plugin', 'utm_medium' => 'wp-admin' ];
+		} );
+
+		$this->assertSame( 'https://groundhogg.io/wp-admin/post.php?post=1', utm_url( 'https://groundhogg.io/wp-admin/post.php?post=1' ) );
+		$this->assertSame( 'groundhogg-plugin', $this->query( utm_url( 'https://help.groundhogg.io/x/' ) )['utm_source'] );
+	}
+
+	public function test_notification_emails() {
+		$html  = \Groundhogg\Templates\Notifications\Notification_Builder::get_general_notification_template_html( 'funnels-upgrade-to-pro' );
+		$hrefs = $this->groundhogg_io_hrefs( $html );
+
+		$this->assertNotEmpty( $hrefs );
+
+		foreach ( $hrefs as $href ) {
+			$query = $this->query( $href );
+			$this->assertSame( 'groundhogg-plugin', $query['utm_source'] ?? '', $href );
+			$this->assertSame( 'email', $query['utm_medium'] ?? '', $href );
+			$this->assertSame( 'notification', $query['utm_campaign'] ?? '', $href );
+		}
+
+		$this->site_is( 'https://groundhogg.io' );
+
+		$html = \Groundhogg\Templates\Notifications\Notification_Builder::get_general_notification_template_html( 'funnels-upgrade-to-pro' );
+
+		foreach ( $this->groundhogg_io_hrefs( $html ) as $href ) {
+			$this->assertStringNotContainsString( 'utm_', $href );
+		}
 	}
 
 	public function test_other_hosts_are_left_alone() {

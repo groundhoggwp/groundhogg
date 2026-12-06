@@ -7,6 +7,7 @@ use function Groundhogg\admin_page_url;
 use function Groundhogg\array_map_with_keys;
 use function Groundhogg\html;
 use function Groundhogg\is_white_labeled;
+use function Groundhogg\utm_links_in_html;
 use function Groundhogg\white_labeled_name;
 
 if ( ! defined( 'ABSPATH' ) ) exit; // Exit if accessed directly
@@ -128,6 +129,7 @@ class Notification_Builder {
 			'dashboard_url'      => admin_page_url( 'groundhogg' )
 		] ) );
 
-		return $replacer->replace( self::get_template_part( 'general-template' ) );
+		// links to groundhogg.io (header, footer, upgrade banner) get UTM tags, see docs/utm-links.md
+		return utm_links_in_html( $replacer->replace( self::get_template_part( 'general-template' ) ), '', 'notification', 'email' );
 	}
 }

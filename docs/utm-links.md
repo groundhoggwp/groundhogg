@@ -75,11 +75,20 @@ tags a URL in PHP, and `Groundhogg\utm_links_in_html()` tags the `href`s in a pi
 (images keep their `src`). Use them where no browser script runs: emails, server-side redirects,
 and URLs handed to AI assistants. The remote notifications from groundhogg.io are tagged this way
 with `utm_campaign=notifications&utm_content=notice-<ID>`, so each notice's clicks can be told
-apart. It is also fine for admin markup, where it adds a `utm_content` the script
-would not know about.
+apart. Notification emails are tagged as a whole in
+`Notification_Builder::get_general_notification_template_html()` (`utm_medium=email`,
+`utm_campaign=notification`), so their templates hold plain links. It is also fine for admin
+markup, where it adds a `utm_content` the script would not know about.
 
 Both paths only touch groundhogg.io hosts, keep any `utm_` parameter already in the URL and only
 fill in the missing ones, and leave a URL alone when its `utm_source` is not `groundhogg-plugin`.
+
+**Never on groundhogg.io itself.** groundhogg.io runs Groundhogg, and its links to itself are
+internal links, not visits from someone's install. Tagging them would also restart its own
+visitors' sessions under a new source. So `is_groundhogg_io_site()` (the home or site URL is
+groundhogg.io or a subdomain) makes `groundhogg/utm_params` start out empty there. Nothing is tagged
+and the script doesn't load, unless a filter turns it back on. Separately, neither path ever tags a
+link to the site's own host.
 
 The exception is our own older schemes, `utm_source` `wp-plugins`, `plugin` or `admin-menu`
 (`UTM_LEGACY_SOURCES`). Every add-on's plugin header still has

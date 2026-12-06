@@ -74,7 +74,8 @@
       return href
     }
 
-    if ( !['http:', 'https:'].includes(url.protocol) || !isGroundhoggIo(url.hostname) ) {
+    // a link to this site itself is internal, e.g. groundhogg.io's own admin, which runs Groundhogg too
+    if ( !['http:', 'https:'].includes(url.protocol) || !isGroundhoggIo(url.hostname) || url.hostname === window.location.hostname ) {
       return href
     }
 
