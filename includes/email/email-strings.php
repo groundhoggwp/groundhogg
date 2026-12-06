@@ -98,6 +98,34 @@ class Email_Strings {
 	}
 
 	/**
+	 * The email's strings as HTML rather than with placeholders, for a translation tool that handles HTML, like WPML:
+	 * a piece of text has its inline tags (bold, links...) as they are. The subject, preview text and alt text are text.
+	 *
+	 * @param Email $email
+	 *
+	 * @return string[]|WP_Error key => HTML or text
+	 */
+	public static function get_html( Email $email ) {
+
+		$found = self::collect( $email );
+
+		if ( is_wp_error( $found ) ) {
+			return $found;
+		}
+
+		return array_map( function ( $string ) {
+
+			if ( ! isset( $string['unit'] ) ) {
+				return $string['text'];
+			}
+
+			$html = self::build( $string['text'], $string['unit']['tags'] );
+
+			return is_wp_error( $html ) ? $string['text'] : $html;
+		}, $found['strings'] );
+	}
+
+	/**
 	 * The blocks in an email whose text isn't read as strings, so translating the strings doesn't translate them: a
 	 * global block, which is the same in every email it's in, and dynamic blocks, whose content comes from the site
 	 * when the email is sent, like posts or a shortcode. So whoever translates it can say what's left to check by hand.
@@ -253,10 +281,12 @@ class Email_Strings {
 	 * @param Email $email
 	 * @param array $strings      key => text
 	 * @param bool  $skip_invalid leave out the strings that can't be written instead of failing
+	 * @param bool  $html         the strings are HTML, like get_html() gives, rather than text with placeholders. A
+	 *                            translation has to keep the same inline tags and merge tags, in any order.
 	 *
 	 * @return array|WP_Error [ changed => keys, skipped => key => error message ]
 	 */
-	public static function set( Email $email, array $strings, bool $skip_invalid = false ) {
+	public static function set( Email $email, array $strings, bool $skip_invalid = false, bool $html = false ) {
 
 		$found = self::collect( $email );
 
@@ -282,6 +312,24 @@ class Email_Strings {
 			if ( ! is_string( $text ) ) {
 				$errors[ $key ] = __( 'The text has to be a string.', 'groundhogg' );
 				continue;
+			}
+
+			if ( $html ) {
+
+				$text = isset( $current[ $key ]['unit'] )
+					? self::html_to_text( $text, $current[ $key ]['unit']['tags'] )
+					: html_entity_decode( wp_strip_all_tags( $text ), ENT_QUOTES | ENT_HTML5, 'UTF-8' );
+
+				if ( is_wp_error( $text ) ) {
+					$errors[ $key ] = $text->get_error_message();
+					continue;
+				}
+
+				// a translation tool may translate them, like {all_fields} in a WPML forum report
+				if ( self::merge_tags( $text ) !== self::merge_tags( $current[ $key ]['text'] ) ) {
+					$errors[ $key ] = __( 'Keep merge tags like {first} as they are.', 'groundhogg' );
+					continue;
+				}
 			}
 
 			$text = self::collapse( $text );
@@ -735,6 +783,133 @@ class Email_Strings {
 		sort( $placeholders );
 
 		return $placeholders;
+	}
+
+	/**
+	 * A translation given as HTML, as text with placeholders for the original's tags: each tag in it has to be one of
+	 * the original's, by its name and attributes rather than how it's written, so the formatting and links can't change.
+	 * build() then checks each one is there exactly once.
+	 *
+	 * @param string $html
+	 * @param array  $tags the original unit's, see units_in()
+	 *
+	 * @return string|WP_Error
+	 */
+	public static function html_to_text( string $html, array $tags ) {
+
+		$opens = [];
+		$voids = [];
+
+		foreach ( $tags as $n => $tag ) {
+			if ( isset( $tag['open'] ) ) {
+				$opens[ $n ] = self::tag_signature( $tag['open'] );
+			}
+			if ( isset( $tag['void'] ) ) {
+				$voids[ $n ] = self::tag_signature( $tag['void'] );
+			}
+		}
+
+		$changed = new WP_Error( 'email_strings_tags', __( 'The translation changed the formatting or links. Keep the same tags around the words they belong to.', 'groundhogg' ) );
+
+		preg_match_all( '/<!--.*?-->|<(\/?)([a-zA-Z][a-zA-Z0-9]*)\b(?:[^>"\']|"[^"]*"|\'[^\']*\')*>|[^<]+|</s', $html, $matches, PREG_SET_ORDER );
+
+		$text  = '';
+		$stack = [];
+
+		foreach ( $matches as $match ) {
+
+			$raw  = $match[0];
+			$name = isset( $match[2] ) ? strtolower( $match[2] ) : '';
+
+			if ( $name === '' ) {
+				if ( ! str_starts_with( $raw, '<!--' ) ) {
+					$text .= html_entity_decode( $raw, ENT_QUOTES | ENT_HTML5, 'UTF-8' );
+				}
+				continue;
+			}
+
+			// a closing tag closes the latest tag of its name that's open
+			if ( $match[1] === '/' ) {
+
+				for ( $i = count( $stack ) - 1; $i >= 0; $i -- ) {
+					if ( $stack[ $i ][0] === $name ) {
+						$text .= '</' . $stack[ $i ][1] . '>';
+						array_splice( $stack, $i, 1 );
+						continue 2;
+					}
+				}
+
+				return $changed;
+			}
+
+			$signature = self::tag_signature( $raw );
+
+			if ( in_array( $name, self::VOID_TAGS, true ) || str_ends_with( $raw, '/>' ) ) {
+
+				$n = array_search( $signature, $voids, true );
+
+				if ( $n === false ) {
+					return $changed;
+				}
+
+				unset( $voids[ $n ] );
+				$text .= "<$n/>";
+				continue;
+			}
+
+			$n = array_search( $signature, $opens, true );
+
+			if ( $n === false ) {
+				return $changed;
+			}
+
+			unset( $opens[ $n ] );
+			$stack[] = [ $name, $n ];
+			$text    .= "<$n>";
+		}
+
+		return $text;
+	}
+
+	/**
+	 * What a tag is, its name and attributes, whatever quotes, order or entities it's written with
+	 *
+	 * @param string $raw
+	 *
+	 * @return string
+	 */
+	protected static function tag_signature( string $raw ): string {
+
+		if ( ! preg_match( '/^<\/?([a-zA-Z][a-zA-Z0-9]*)(.*?)\/?>$/s', $raw, $match ) ) {
+			return $raw;
+		}
+
+		$attributes = [];
+
+		foreach ( wp_kses_hair( $match[2], wp_allowed_protocols() ) as $name => $attribute ) {
+			$attributes[] = strtolower( $name ) . '=' . html_entity_decode( (string) $attribute['value'], ENT_QUOTES | ENT_HTML5, 'UTF-8' );
+		}
+
+		sort( $attributes );
+
+		return strtolower( $match[1] ) . ' ' . implode( ' ', $attributes );
+	}
+
+	/**
+	 * The merge tags in some text, like {first}, sorted
+	 *
+	 * @param string $text
+	 *
+	 * @return string[]
+	 */
+	protected static function merge_tags( string $text ): array {
+
+		preg_match_all( '/\{[^{}\s][^{}]*\}/', $text, $found );
+
+		$tags = $found[0];
+		sort( $tags );
+
+		return $tags;
 	}
 
 	/**

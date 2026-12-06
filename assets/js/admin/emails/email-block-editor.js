@@ -5051,6 +5051,95 @@
   }
 
   /**
+   * On a site with WPML String Translation: send the email to WPML to translate, then get WPML's translation into a
+   * version in another language. The open email is reloaded after a translation, since it's saved to it.
+   *
+   * @param {Object}   variation
+   * @param {Function} morph
+   * @return {HTMLElement|null}
+   */
+  const WPMLTranslateLine = (variation, morph) => {
+
+    const { wpml = null } = VariationsState.data || {}
+
+    if (!wpml || !variation.locale) {
+      return null
+    }
+
+    const isOpen = variation.id === getEmail().ID
+    const action = wpml.sent ? 'pull' : 'send'
+
+    const run = e => {
+
+      // the translation is saved to the email, and reloading it would lose unsaved changes
+      if (isOpen && State.hasChanges) {
+        dialog({
+          type   : 'error',
+          message: __('Save your changes first, the translation is saved to this email.', 'groundhogg'),
+        })
+        return
+      }
+
+      const button = e.currentTarget
+      button.disabled = true
+      button.classList.add('loading-dots')
+
+      post(`${ EmailsStore.route }/${ variation.id }/variations/wpml`, { action }).then(({ result = {}, data }) => {
+
+        if (action === 'send') {
+          dialog({
+            message: __('Sent to WPML. Translate it in WPML\'s Translation Management, then come back and click "Get from WPML".', 'groundhogg'),
+          })
+        }
+        else if (result.translated && isOpen) {
+          window.location.reload()
+          return
+        }
+        else {
+          const { translated = 0, waiting = 0, skipped = [] } = result
+
+          dialog({
+            message: [
+              translated
+                // translators: %d: how many pieces of text came from WPML
+                ? sprintf(_n('Got %d string from WPML.', 'Got %d strings from WPML.', translated, 'groundhogg'), translated)
+                : __('WPML hasn\'t translated anything new for this language yet.', 'groundhogg'),
+              waiting
+                // translators: %d: how many pieces of text WPML hasn't translated
+                ? sprintf(_n('%d isn\'t translated in WPML yet.', '%d aren\'t translated in WPML yet.', waiting, 'groundhogg'), waiting)
+                : '',
+              skipped.length
+                // translators: %d: how many pieces of text were left out
+                ? sprintf(_n('%d was left out because its formatting, links or merge tags changed in translation.', '%d were left out because their formatting, links or merge tags changed in translation.', skipped.length, 'groundhogg'), skipped.length)
+                : '',
+            ].filter(Boolean).join(' '),
+          })
+        }
+
+        if (data) {
+          VariationsState.set({ data })
+        }
+
+        morph()
+      }).catch(err => {
+        dialog({ type: 'error', message: escHTML(err.message) })
+        morph()
+      })
+    }
+
+    return Div({ className: 'display-flex gap-5 align-center space-between' }, [
+      wpml.sent
+        ? An({ href: wpml.manage_url, target: '_blank', className: 'gh-text small' }, __('Open WPML', 'groundhogg'))
+        : Span({ className: 'gh-text small' }, __('With the site\'s WPML setup', 'groundhogg')),
+      Button({
+        id       : `wpml-variation-${ variation.id }`,
+        className: 'gh-button secondary small',
+        onClick  : run,
+      }, wpml.sent ? __('Get from WPML', 'groundhogg') : __('Translate with WPML', 'groundhogg')),
+    ])
+  }
+
+  /**
    * The Translate button of a variation, when the site's AI can translate. The open email is reloaded after, since
    * the translation is saved to it.
    *
@@ -5284,6 +5373,7 @@
               TranslateVariationButton(variation, morph),
             ]) : null,
             NotTranslatedLine(variation),
+            WPMLTranslateLine(variation, morph),
           ])
 
           if (is_variation) {

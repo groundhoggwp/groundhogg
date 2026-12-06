@@ -924,6 +924,8 @@ class Email_Variations {
 			'languages'    => $can_have && ! $email->is_variation() ? self::languages_to_add( $variations ) : [],
 			// the A/B test, when it has test versions
 			'test'         => $can_have && ! empty( self::get_tests( $original ) ) ? self::report( $original ) : null,
+			// sending it to WPML to translate, on a site with WPML String Translation
+			'wpml'         => $can_have ? WPML_Email_Package::editor_data( $original ) : null,
 		];
 	}
 

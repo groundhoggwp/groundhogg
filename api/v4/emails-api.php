@@ -17,6 +17,7 @@ use Groundhogg\Event;
 use Groundhogg\Library_Email;
 use Groundhogg\Multilingual;
 use Groundhogg\Plugin;
+use Groundhogg\WPML_Email_Package;
 use WP_Error;
 use WP_REST_Request;
 use WP_REST_Server;
@@ -105,6 +106,15 @@ class Emails_Api extends Base_Object_Api {
 			[
 				'methods'             => WP_REST_Server::CREATABLE,
 				'callback'            => [ $this, 'declare_variation_winner' ],
+				'permission_callback' => [ $this, 'update_permissions_callback' ]
+			],
+		] );
+
+		// send an email to WPML to translate, or get WPML's translation into one of its language versions
+		register_rest_route( self::NAME_SPACE, "/{$route}/(?P<{$key}>\d+)/variations/wpml", [
+			[
+				'methods'             => WP_REST_Server::CREATABLE,
+				'callback'            => [ $this, 'translate_with_wpml' ],
 				'permission_callback' => [ $this, 'update_permissions_callback' ]
 			],
 		] );
@@ -1158,6 +1168,59 @@ class Emails_Api extends Base_Object_Api {
 		}
 
 		return self::SUCCESS_RESPONSE( Email_Variations::editor_data( new Email( $email->get_id() ) ) );
+	}
+
+	/**
+	 * On an email or a variation, action "send" sends the email to WPML to translate. On a language variation, action
+	 * "pull" copies WPML's translation into it.
+	 *
+	 * @param WP_REST_Request $request
+	 *
+	 * @return mixed|WP_Error
+	 */
+	public function translate_with_wpml( WP_REST_Request $request ) {
+
+		$email = new Email( absint( $request->get_param( $this->get_primary_key() ) ) );
+
+		if ( ! $email->exists() ) {
+			return self::ERROR_404();
+		}
+
+		if ( ! current_user_can( 'edit_email', $email ) ) {
+			return self::ERROR_403();
+		}
+
+		if ( $request->get_param( 'action' ) === 'pull' ) {
+
+			$locked_by = \Groundhogg\check_lock( $email );
+
+			if ( $locked_by ) {
+				return new WP_Error( 'email_locked', sprintf(
+				/* translators: %s: the name of the user editing the email */
+					__( '%s is editing this version, so it can\'t be changed until they\'re done.', 'groundhogg' ),
+					esc_html( get_userdata( $locked_by )->display_name )
+				), [ 'status' => 409 ] );
+			}
+
+			$result = WPML_Email_Package::pull( $email );
+		} else {
+			$result = WPML_Email_Package::register( $email );
+			$result = is_wp_error( $result ) ? $result : [ 'strings' => $result ];
+		}
+
+		if ( is_wp_error( $result ) ) {
+			$result->add_data( [ 'status' => 400 ] );
+
+			return $result;
+		}
+
+		// the Variations panel lists the versions of the original email, so it gets the original's data, not the version's
+		$original = new Email( $email->is_variation() ? $email->get_parent_id() : $email->get_id() );
+
+		return self::SUCCESS_RESPONSE( [
+			'result' => $result,
+			'data'   => Email_Variations::editor_data( $original->exists() ? $original : new Email( $email->get_id() ) ),
+		] );
 	}
 
 	public function read( WP_REST_Request $request ) {

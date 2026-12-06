@@ -42,6 +42,15 @@ These are the riskiest gaps, because some of them send email to real audiences.
 - **The block renderer's editor fixtures** (`tests/.../fixtures/email-blocks`) were
   last saved in the editor before borders given as one number worked. Their input
   was changed to match them, rather than saving them again in a browser.
+- **WPML after an email that's already translated changes.** The send, a translation
+  in WPML's editor and "Get from WPML" were run on WPML's sandbox (see "Seen on WPML"
+  in `docs/email-variations.md`). Not run yet:
+  - editing the email after it's translated: WPML should mark the job as needing an
+    update, and "Get from WPML" should bring only the changed strings;
+  - "Translate Everything" picking up a sent email and its changes on its own
+    (`wpml_auto_translate_string_package` and
+    `wpml_exclude_packages_from_auto_translate` weren't read);
+  - a sent email being deleted removes its package from Translation Management.
 
 Done when: each has been run and what was seen is written into
 `docs/email-variations.md` (as a gotcha) or here (as something left), with any bug

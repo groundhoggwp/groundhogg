@@ -16,6 +16,7 @@ What is still open or unverified is in `docs/email-variations-follow-ups.md`.
 | An email's text as translation strings, and staleness | `Groundhogg\Email_Strings`, `includes/email/email-strings.php` |
 | The footer built in the language it's sent in | `Block_Registry::footer()`, `includes/email/block-registry.php` |
 | The AI translate job | `Groundhogg\AI\Jobs\Translate_Email`, `includes/ai/jobs/translate-email.php` |
+| Translating with WPML | `Groundhogg\WPML_Email_Package`, `includes/compat/wpml-email-package.php` |
 | Abilities | `includes/abilities/emails/` (see below), guide sections "Variations" and "A/B tests" in `includes/abilities/guides/email.md` |
 | REST | `api/v4/emails-api.php`, `api/v4/broadcasts-api.php` |
 | Editor panel | `VariationsControls` and friends in `assets/js/admin/emails/email-block-editor.js` |
@@ -157,6 +158,35 @@ variation:
   strings that need it, up to 12,000 characters a request (the rest on the next
   click), saves what comes back, and leaves any string that lost a placeholder for
   the next try.
+- **WPML** can translate an email instead, on a site with WPML String Translation
+  (`WPML_Email_Package`, filter `groundhogg/wpml/email_package/available`).
+  - "Translate with WPML" registers the email as a WPML string package (kind
+    `groundhogg-email`, name = the email's ID), like Gravity Forms Multilingual
+    registers forms, so it's in WPML's Translation Management with the site's pages
+    and WPML translates it with the site's own setup: automatic translation,
+    glossary, review, credits.
+  - The subject, preview and alt text are `LINE` strings, the rest `VISUAL` with
+    their real inline HTML (`Email_Strings::get_html()`). String names are our keys
+    with `.` written as `__`.
+  - Once sent (meta `wpml_package` on the email), every save registers it again so
+    WPML sees what changed, and deleting it deletes the package.
+  - "Get from WPML" (`pull()`) reads each string in the version's language with
+    `wpml_translate_string` inside `wpml_switch_language`, and writes what WPML
+    translated with `Email_Strings::set( ..., $html = true )`: a translation that
+    changed its tags (by name and attributes, not spelling) or its merge tags is
+    left out. WPML has no hook for a finished translation, so it's pulled.
+  - `POST gh/v4/emails/{id}/variations/wpml` with `action` `send` (any email of the
+    family) or `pull` (a language version). It answers with the Variations panel's
+    data for the original email, since the panel always lists the original's versions.
+  - Seen on WPML 5.1 (WPML's sandbox, December 2026): the package is listed under its
+    own kind in Translation Management, with no post attached. WPML's Advanced
+    Translation Editor shows the inline tags as formatting and a merge tag like
+    `{first::there}` as a code marker it keeps. Its automatic translation (PTC) kept
+    the bold, the link and its URL, and the merge tag, so "Get from WPML" took all 7
+    strings and left none out. The editor also offers the package's title, which is
+    the email's title and isn't pulled. Sending to automatic translation from the
+    dashboard needs a registered WPML site key; "Translate myself" opens the editor,
+    which may translate it automatically anyway.
 - **The footer** is made again when the email is sent in one of the site's languages
   other than its default (`Block_Registry::footer()` on
   `groundhogg/email/block_render`, filter `groundhogg/email/footer/follows_locale`).
@@ -248,6 +278,8 @@ REST:
   needs `edit_emails`, because it has A/B results and contact counts per language.
 - `POST gh/v4/emails/{id}/variations` adds one, from `locale` or `kind: test`.
 - `POST gh/v4/emails/{id}/variations/winner` declares or restarts.
+- `POST gh/v4/emails/{id}/variations/wpml` sends the email to WPML, or pulls WPML's
+  translation into a language version (see "Translation strings").
 
 ## The editor
 
@@ -255,7 +287,8 @@ A "Variations" panel in Email Settings, hidden on templates and global blocks:
 
 - Each variation with its status, audience, strings left to translate, a Translate
   button (when the site's AI can translate), and how many blocks are left to check
-  by hand, with their types.
+  by hand, with their types. On a WPML site a language version also gets "Translate
+  with WPML", then "Get from WPML" and a link to WPML's Translation Management.
 - "Add a language" offers only the site's other languages, with how many contacts
   speak each, and makes a draft copy. "Add a test version" adds one, split evenly.
 - An "A/B test" section: each version's share and results, who's ahead and how sure,
@@ -269,10 +302,20 @@ A "Variations" panel in Email Settings, hidden on templates and global blocks:
   attribution comes free from `event.email_id`, and every email ability (outline,
   edit, update, test send, the block renderer) works on a variation's id unchanged.
   The cost is that reports and pickers have to know about families.
-- **No native WPML or Polylang translation of emails.** Emails aren't posts, each
+- **Emails aren't translated as WPML or Polylang content.** Emails aren't posts, each
   plugin models translation differently, and it would leave TranslatePress, Weglot
-  and sites without a plugin out. The plugins only say which language a contact
-  speaks.
+  and sites without a plugin out. The plugins say which language a contact speaks.
+  The one exception is WPML translating an email's text as a string package, which
+  keeps Groundhogg's own versions and string table.
+- **WPML translation is in core, not an add-on.** It leans on core's string table and
+  editor panel, which would otherwise need to become stable public APIs, it's one
+  class that only loads its work when WPML String Translation is active, and WPML
+  users already pay WPML for the translating. Other translation services can come as
+  add-ons later.
+- **An email goes to WPML only when someone sends it**, not every email, so WPML's
+  dashboard isn't filled with drafts and transactional emails and "Translate
+  Everything" doesn't spend credits on them. Translations are only pulled into
+  language versions that exist.
 - **Conditional blocks stay for small differences**, not whole translations: they
   can't vary the subject, preview or sender, and the editor gets worse with each
   language.

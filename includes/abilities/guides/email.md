@@ -138,6 +138,8 @@ To translate an email:
 
 The strings don't cover global blocks or dynamic blocks like posts and shortcodes, so `get-email-strings` and `set-email-strings` list those under `not_translated`: when you say a translation is done, name each one and its `note` as left to check by hand, rather than calling the email fully translated.
 
+On a site that runs WPML with String Translation, the person may want WPML to translate emails along with the rest of the site, with its automatic translation, glossary and credits. Ask before translating yourself. They send an email to WPML from the editor's Variations panel ("Translate with WPML"), and bring WPML's translation into a version with "Get from WPML".
+
 Keeping translations up to date: after the original email changes, `get-email-strings` with `needs_translation: true` on a variation lists only what to translate again (`status: "changed"`, with the new `source`), and `missing` lists text in blocks the email has that the variation doesn't; add those blocks to the variation with `edit-email`. `set-email-strings` says how many are `left_to_translate`.
 
 - A language's regional varieties share a variation unless they have their own: a contact who speaks `fr_CA` gets the `fr_FR` variation when there's none for `fr_CA`, so one variation a language is enough. Add one for a region only when its wording should differ. The original email counts as the site's default language, so on an `en_US` site an `en_GB` contact gets the original.

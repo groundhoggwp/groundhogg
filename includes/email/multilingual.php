@@ -345,6 +345,26 @@ class Multilingual {
 	}
 
 	/**
+	 * WPML's code for a language, like "fr" for fr_FR
+	 *
+	 * @param string $locale
+	 *
+	 * @return string '' when WPML doesn't have the language
+	 */
+	public static function wpml_language_code( string $locale ): string {
+
+		$locale = self::sanitize_locale( $locale );
+
+		foreach ( self::wpml_languages() as $code => $language ) {
+			if ( $locale && self::sanitize_locale( $language['default_locale'] ?? '' ) === $locale ) {
+				return (string) ( $language['code'] ?? $code );
+			}
+		}
+
+		return '';
+	}
+
+	/**
 	 * The languages the site is in, default first
 	 *
 	 * @return array[] each with locale, name and default
