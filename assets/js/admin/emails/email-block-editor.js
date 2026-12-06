@@ -6650,6 +6650,48 @@
       ])
   }
 
+  /**
+   * A language's name in the admin's own language, like "French (France)" for fr_FR
+   *
+   * @param {string} locale
+   * @return {string}
+   */
+  const languageName = locale => {
+    try {
+      return new Intl.DisplayNames([document.documentElement.lang || 'en'], { type: 'language' }).of(locale.replace('_', '-'))
+    }
+    catch (e) {
+      return locale
+    }
+  }
+
+  // When the open email is a version of another one, says which kind, so it's not mistaken for the email itself
+  const VersionPill = () => {
+
+    if (!parseInt(getEmailData().parent_id)) {
+      return null
+    }
+
+    const { variation_kind: kind = '', variation_locale: locale = '' } = getEmailMeta() || {}
+
+    let label = __('Version', 'groundhogg')
+
+    if (kind === 'test') {
+      label = __('A/B test version', 'groundhogg')
+    }
+    else if (locale) {
+      // translators: %s: a language, like French (France)
+      label = sprintf(__('%s version', 'groundhogg'), languageName(locale))
+    }
+
+    return Span({
+      className: 'pill version-pill',
+      title    : kind === 'test'
+        ? __('This is a test version of another email. Some of the contacts it\'s sent to get this version instead.', 'groundhogg')
+        : __('This is a version of another email. Contacts in its audience get it instead of the original.', 'groundhogg'),
+    }, escHTML(label))
+  }
+
   const Title = () => {
 
     const { isEditingTitle = false } = getState()
@@ -6693,7 +6735,7 @@
     else {
 
       title = Fragment([
-        __('Now editing '),
+        Span({ className: 'admin-title-label' }, __('Now editing ')),
         Span({
             className: 'admin-title',
             id       : 'admin-title',
@@ -6702,7 +6744,7 @@
             },
           },
           getEmailData().title || '_'.repeat(20)),
-
+        VersionPill(),
       ])
     }
 

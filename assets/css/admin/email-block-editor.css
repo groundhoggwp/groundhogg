@@ -884,11 +884,27 @@ body iframe#preview.desktop {
   line-height: 44px;
   white-space: nowrap;
   overflow: hidden;
-  text-overflow: ellipsis;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
   width: 100%;
+}
+#email-editor .gh-header .admin-title-wrap .admin-title-label {
+  flex-shrink: 0;
 }
 #email-editor .gh-header .admin-title-wrap #admin-title {
   font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+#email-editor .gh-header .admin-title-wrap .version-pill {
+  flex-shrink: 0;
+  margin-left: 4px;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.4;
 }
 #email-editor .gh-header .admin-title-wrap #admin-title-edit {
   font-size: 20px;

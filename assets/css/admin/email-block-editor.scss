@@ -1181,10 +1181,29 @@ body {
       line-height: 44px;
       white-space: nowrap;
       overflow: hidden;
-      text-overflow: ellipsis;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+
+      .admin-title-label {
+        flex-shrink: 0;
+      }
 
       #admin-title {
         font-weight: 600;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        min-width: 0;
+      }
+
+      // a version of another email, see VersionPill()
+      .version-pill {
+        flex-shrink: 0;
+        margin-left: 4px;
+        font-size: 13px;
+        font-weight: 500;
+        line-height: 1.4;
       }
 
       #admin-title-edit {
