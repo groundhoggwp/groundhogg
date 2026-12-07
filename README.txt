@@ -339,6 +339,7 @@ You can report security bugs through the Patchstack Vulnerability Disclosure Pro
 * ADDED AI assistants can save a group of contacts as a saved search, like customers who opened an email in the last 30 days, to use later for a broadcast or a flow, and can rename one or change its filters. They can also show an email block only to some contacts, described like a contact search.
 * TWEAKED The email editor's header says when the open email is a language version, like "French (France) version", or an A/B test version.
 * TWEAKED The email editor offers every font weight from 100 to 900. Weights like 800 showed as 300.
+* TWEAKED An email's plain text version starts with its preheader and reads as text, with links as "text (url)", instead of Markdown. Inboxes that preview the plain text showed the Markdown of the first block, usually a linked logo.
 * FIXED Subject lines showed codes like `&amp;` and `&#8217;` in the inbox when a merge tag's value, like a post title, had an ampersand or apostrophe.
 * FIXED Saving an email broke a block whose settings had a double quote in them, like a video title in quotes, so the block showed up in the email as text. Saving also changed `--` and `>` in settings like a block's custom CSS.
 * FIXED Since 4.13.1, emails built with blocks lost their base font, and the subject and preview text above an email's browser view showed in the browser's default font.
@@ -347,12 +348,10 @@ You can report security bugs through the Patchstack Vulnerability Disclosure Pro
 * FIXED AI assistants were told an active flow had no unpublished changes while a draft was waiting to be published.
 * FIXED Dynamic blocks from add-ons could request their preview over and over in the email editor on a slow server.
 * FIXED PHP warnings and notices on category, tag and author pages for a missing term or author, during update checks when the store sent no version for an extension, and when previewing an email or its merge tags in the email editor.
-* FIXED A live site could log its scheduled emails instead of sending them when cron reached it through `localhost` or `::1`. Staging is now judged from the site's own address, and names like `mydev.com` or any `.dev` domain no longer count as staging.
-* FIXED Updating to 4.13 gave roles back capabilities that had been taken away, like seeing contacts' personal information or importing and exporting contacts. If you changed a role's capabilities before 4.13, check them again.
-* FIXED Activating an add-on, reactivating Groundhogg or running a reset gave roles back every capability that had been taken away. Roles only get the default capabilities now when they have none of them yet.
+* FIXED A live site could log its scheduled emails instead of sending them when cron reached it through `localhost` or `::1`. Staging is now judged from the site's own address: a staging word anywhere in the subdomain, like `shop-staging.example.com`, counts, while names like `mydev.com`, any `.dev` domain and Local's `local` environment type don't. System Info also shows its staging lines with their labels again.
+* FIXED Updating to 4.13, activating an add-on, reactivating Groundhogg or running a reset gave roles back capabilities that had been taken away, like seeing contacts' personal information or importing and exporting contacts. Roles now only get their defaults when they have none of them yet. If you changed a role's capabilities before 4.13, check them again.
 * FIXED With the WP Consent API plugin installed but no consent banner plugin, tracking ignored the consent cookie setting and assumed consent.
-* FIXED UTM parameters in a link weren't saved to the contact.
-* FIXED System Info showed a bare "Yes" in place of the staging lines.
+* FIXED UTM parameters in a link weren't saved to the contact, and a form could write an older campaign from a visitor's cookie over a newer one.
 * SECURITY Hardened the output of the `{posts}` merge tag. Credit: AndrewN, via Patchstack.
 
 Older versions are in the full changelog on [groundhogg.io](https://groundhogg.io/changelog/).
