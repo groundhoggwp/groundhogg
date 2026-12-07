@@ -115,7 +115,7 @@ function groundhogg_tools_sysinfo_get() {
 	$return .= 'WP_DEBUG:                 ' . ( defined( 'WP_DEBUG' ) ? WP_DEBUG ? 'Enabled' : 'Disabled' : 'Not set' ) . "\n";
 	$return .= 'Memory Limit:             ' . WP_MEMORY_LIMIT . "\n";
 	$return .= 'Registered Post Stati:    ' . implode( ', ', get_post_stati() ) . "\n";
-	$return .= 'Staging Env Detected:     ' . is_staging_environment() ? 'Yes' : 'No' . "\n";
+	$return .= 'Staging Env Detected:     ' . ( is_staging_environment() ? 'Yes' : 'No' ) . "\n";
 
 	$return = apply_filters( 'groundhogg_sysinfo_after_wordpress_config', $return );
 
@@ -125,13 +125,13 @@ function groundhogg_tools_sysinfo_get() {
 	maybe_install_safe_mode_plugin();// for safe mode
 	$return .= 'Safe Mode:                ' . ( groundhogg_is_safe_mode_enabled() ? "Enabled\n" : "Disabled\n" );
 	$last_used = get_option( 'gh_safe_mode_last_used' );
-	$last_used = $last_used ? (new DateTimeHelper($last_used))->human_time_diff() : 'Never';
-	$return .= 'Safe Mode Last Used:      ' . $last_used . ' ago';
+	$last_used = $last_used ? (new DateTimeHelper($last_used))->human_time_diff() . ' ago' : 'Never';
+	$return .= 'Safe Mode Last Used:      ' . $last_used . "\n";
 
 	$return = apply_filters( 'groundhogg_sysinfo_after_plugin_config', $return );
 
 	$return .= "\n" . '-- Compliance Configuration' . "\n\n";
-	$return .= 'Preferences Center:       ' . managed_page_url();
+	$return .= 'Preferences Center:       ' . managed_page_url() . "\n";
 	$return .= 'Confirmation Required:    ' . ( $plugin->preferences->is_confirmation_strict() ? "Enabled\n" : "Disabled\n" );
 	$return .= 'Grace Period:             ' . $plugin->preferences->get_grace_period() . "\n";
 	$return .= 'GDPR Enabled:             ' . ( ( $plugin->preferences->is_gdpr_enabled() ) ? "Enabled\n" : "Disabled\n" );
@@ -154,7 +154,7 @@ function groundhogg_tools_sysinfo_get() {
 	$return .= 'Marketing Service:        ' . Groundhogg_Email_Services::get_service_display_name( Groundhogg_Email_Services::get_marketing_service() ) . "\n";
 
 	if ( is_staging_environment() ){
-		$return .= 'Staging Email Allowed:    ' . is_option_enabled( 'gh_allow_email_in_staging' ) ? 'Yes' : 'No' . "\n";
+		$return .= 'Staging Email Allowed:    ' . ( is_option_enabled( 'gh_allow_email_in_staging' ) ? 'Yes' : 'No' ) . "\n";
 	}
 
 	$return = apply_filters( 'groundhogg_sysinfo_after_email_config', $return );
