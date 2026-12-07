@@ -253,7 +253,7 @@ class Email_Strings_Tests extends GH_UnitTestCase {
 		$variation = new Email( $variation->get_id() );
 
 		$this->assertStringContainsString( '<div style="text-align:center;color:#888">Du <b>HTML</b> brut &amp; plus<br>ligne deux</div>', $variation->get_content() );
-		$this->assertStringContainsString( 'Du **HTML** brut', $variation->get_alt_body(), 'and in the plain text' );
+		$this->assertStringContainsString( 'Du HTML brut', $variation->get_alt_body(), 'and in the plain text' );
 		$this->assertSame( 'translated', $this->statuses( $variation )['html-941cd0'] );
 
 		// and tracked like the rest when the email changes

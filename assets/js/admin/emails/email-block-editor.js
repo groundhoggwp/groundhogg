@@ -1469,6 +1469,10 @@
   /**
    * Parse HTML content to make better plain text emails
    *
+   * Bold, italics, strikethrough and code are just their words, and headings just paragraphs: once that's Markdown it
+   * can't be told apart from text like __init__ or "# of items". Links and images stay Markdown, and are made readable
+   * when the email is sent, once the merge tags in their urls are replaced. The same as html2plaintext() in PHP.
+   *
    * @param node
    * @return {string|*}
    */
@@ -1503,7 +1507,7 @@
       }
 
       if (tagName === 'br') {
-        return '  \n'
+        return '\n'
       }
 
       if (tagName === 'img') {
@@ -1520,13 +1524,6 @@
       }
 
       if ([
-        'del',
-        'strike',
-      ].includes(tagName)) {
-        return `~~${ text }~~`
-      }
-
-      if ([
         'p',
         'h1',
         'h2',
@@ -1535,27 +1532,11 @@
         'h5',
         'h6',
       ].includes(tagName)) {
-        let headingPrefix = '#'.repeat(parseInt(tagName.substr(1)))
-        if (headingPrefix) {
-          headingPrefix += ' '
-        }
-        return `${ index > 0 ? '\n\n' : '\n' }${ headingPrefix }${ text }`
-      }
-
-      if (tagName === 'b' || tagName === 'strong') {
-        return `__${ text }__`
-      }
-
-      if (tagName === 'i' || tagName === 'em') {
-        return `*${ text }*`
+        return `${ index > 0 ? '\n\n' : '\n' }${ text }`
       }
 
       if (tagName === 'hr') {
         return '\n---'
-      }
-
-      if (tagName === 'code') {
-        return `\`${ text }\``
       }
 
       if ([
@@ -6933,7 +6914,8 @@
                 makeEl('p', {
                     className: 'code',
                   },
-                  getState().previewPlainText.replaceAll('\n', '<br/>')))
+                  // it's text, not HTML
+                  escHTML(getState().previewPlainText).replaceAll('\n', '<br/>')))
             },
           },
           [
@@ -12740,7 +12722,7 @@
         extractPlainText(useLinks.join(' | ')),
         extractPlainText(unsubscribe),
 
-      ].join('  \n')
+      ].join('\n')
     },
     defaults : {
       style        : fontDefaults({

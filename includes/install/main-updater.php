@@ -6,6 +6,7 @@ use Groundhogg\AI\AI;
 use Groundhogg\Background\Add_Activity_Indexes;
 use Groundhogg\Background\Iterate_Over_List;
 use Groundhogg\Background\Migrate_Composed_Emails;
+use Groundhogg\Background\Rebuild_Email_Plain_Text;
 use Groundhogg\DB\Query\Table_Query;
 use Groundhogg\Steps\Actions\Send_Email;
 
@@ -396,6 +397,13 @@ class Main_Updater extends Old_Updater {
 					get_db( 'emails' )->create_table(); // add parent_id
 					get_db( 'ai_usage' )->create_table();
 					self::grant_use_ai();
+				},
+			],
+			'4.14' => [
+				'automatic'   => true,
+				'description' => __( 'Rebuild the plain text version of emails in the background, so bold, italics and headings read as plain text rather than Markdown.', 'groundhogg' ),
+				'callback'    => function () {
+					Background_Tasks::add( new Rebuild_Email_Plain_Text() );
 				},
 			],
 		];

@@ -340,10 +340,12 @@ You can report security bugs through the Patchstack Vulnerability Disclosure Pro
 * TWEAKED The email editor's header says when the open email is a language version, like "French (France) version", or an A/B test version.
 * TWEAKED The email editor offers every font weight from 100 to 900. Weights like 800 showed as 300.
 * TWEAKED An email's plain text version starts with its preheader and reads as text, with links as "text (url)", instead of Markdown. Inboxes that preview the plain text showed the Markdown of the first block, usually a linked logo.
+* TWEAKED Bold, italics and headings in an email's plain text version are just their words, without Markdown like `**` or `#`. The plain text of existing emails is updated in the background.
 * FIXED Subject lines showed codes like `&amp;` and `&#8217;` in the inbox when a merge tag's value, like a post title, had an ampersand or apostrophe.
 * FIXED Saving an email broke a block whose settings had a double quote in them, like a video title in quotes, so the block showed up in the email as text. Saving also changed `--` and `>` in settings like a block's custom CSS.
 * FIXED Since 4.13.1, emails built with blocks lost their base font, and the subject and preview text above an email's browser view showed in the browser's default font.
 * FIXED A block's contact filters showed as off in the email editor when an AI assistant set them, and switching them off didn't stop them from hiding the block when the email was sent.
+* FIXED In the plain text version of emails an AI assistant built, links with a merge tag for their address, like `{unsubscribe_link}`, didn't work.
 * FIXED When an AI assistant changed a video block's play button, progress bar or link, the email kept the old thumbnail.
 * FIXED AI assistants were told an active flow had no unpublished changes while a draft was waiting to be published.
 * FIXED Dynamic blocks from add-ons could request their preview over and over in the email editor on a slow server.

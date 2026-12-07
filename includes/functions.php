@@ -9520,17 +9520,66 @@ function decode_entities_but_markup( string $text ): string {
 }
 
 /**
- * The Markdown that the plain text version of an email is made in, as text that reads well as it is
+ * HTML as the plain text version of an email: the text, with links and images as Markdown links and images
  *
- * The editor and html2markdown() make Markdown from the HTML because it's a near one-to-one conversion, but someone
- * reading the plain text sees the syntax, and a client that takes the inbox preview from the plain text shows it.
+ * Like html2markdown(), but bold, italics, strikethrough and code are just their words and headings are just
+ * paragraphs, because once that's Markdown it can't be told apart from text like __init__ or "# of items" to take it
+ * out again. Links and images stay Markdown, which can, and are made readable when the email is sent, once the merge
+ * tags in their urls are replaced, see markdown_to_plain_text().
+ *
+ * The editor makes the same from a block's HTML, see __extractPlainText() in email-block-editor.js.
+ *
+ * @param string $html
+ *
+ * @return string
+ */
+function html2plaintext( $html ): string {
+
+	$html = (string) $html;
+
+	if ( trim( $html ) === '' ) {
+		return '';
+	}
+
+	// emphasis and code are the words in them, and headings are paragraphs. <b> but not <br> or <blockquote>, and so on.
+	// A paragraph or a list ends with a blank line, like in the editor, where html2markdown() only starts a new line.
+	$unwrapped = preg_replace( [ '~</?(?:strong|b|em|i|u|del|s|strike|code)(?:\s[^>]*)?>~i', '~<(/?)h[1-6]\b~i', '~</(p|ul|ol)\s*>~i' ], [ '', '<$1p', '</$1><!--gh-blank-line-->' ], $html );
+	$text      = html2markdown( is_string( $unwrapped ) ? $unwrapped : $html );
+	$text      = str_replace( '<!--gh-blank-line-->', "\n", $text );
+
+	// html2markdown() writes PHP_EOL, which is \r\n on Windows
+	$text = str_replace( [ "\r\n", "\r" ], "\n", $text );
+
+	// DOMDocument encodes the braces of a merge tag in a link, like {unsubscribe_link}, which would stop it being
+	// replaced when the email is sent
+	$text = preg_replace_callback( '~\]\(([^()\s]*+)\)~', function ( $m ) {
+		return '](' . str_ireplace( [ '%7B', '%7D' ], [ '{', '}' ], $m[1] ) . ')';
+	}, $text ) ?? $text;
+
+	// lists as the editor writes them, line breaks without the spaces that make them in Markdown, and no more than one
+	// blank line in a row. Unicode, so the \xA0 byte of a non-breaking space in UTF-8 isn't taken for a space by itself.
+	$tidied = preg_replace( [ '~^ ?\* ~mu', '~^ (\d+\. )~mu', '~\h+$~mu', "~\n{3,}~u" ], [ '- ', '$1', '', "\n\n" ], $text );
+
+	return trim( is_string( $tidied ) ? $tidied : $text );
+}
+
+/**
+ * The plain text version of an email, which has links and images in Markdown, as text that reads well as it is
+ *
+ * The editor and html2plaintext() keep links and images as Markdown, because the urls can be merge tags until the
+ * email is sent. Someone reading the plain text would see the syntax, and a client that takes the inbox preview from
+ * the plain text shows it.
  *
  * - Images are left out. A linked image becomes its link, named by its alt text, unless the alt text says nothing.
  * - Links become "text (url)", or just the url when the text is the url, or just the text when there's no url.
- * - Headings, bold, italics, strikethrough and code lose their markers.
  * - Line breaks lose the spaces that made them, entities are decoded (except &lt; and &gt;, see
  *   decode_entities_but_markup()), and there's never more than one blank line in a row.
- * - Lists, quotes and dividers are left as they are, they read fine.
+ * - A < that could start a tag is encoded, so the text can't become markup where it's shown as HTML.
+ *
+ * Nothing else is taken for Markdown, so underscores, asterisks and #s in the text stay. Plain text saved before
+ * 4.14 had its bold, italics and headings in Markdown too, see Rebuild_Email_Plain_Text for how that's rebuilt.
+ *
+ * If a pattern fails, like on a line too long for PCRE, that step leaves the text as it was rather than lose it.
  *
  * @param string $text
  *
@@ -9542,10 +9591,16 @@ function markdown_to_plain_text( string $text ): string {
 		return '';
 	}
 
+	// a preg_*() that failed gives null, and the text it was given is kept
+	$safe = function ( $result, $text ) {
+		return is_string( $result ) ? $result : $text;
+	};
+
 	$text = str_replace( [ "\r\n", "\r" ], "\n", $text );
 
-	// a url, which can have parentheses in it, like tel:1%20(855)%20988-4552
-	$url_re = '((?:[^()\s]|\([^()\s]*\))*)';
+	// a url, which can have parentheses in it, like tel:1%20(855)%20988-4552. Possessive, so a long one, like an
+	// image's data: uri, doesn't use up the PCRE stack
+	$url_re = '((?:[^()\s]++|\([^()\s]*+\))*+)';
 
 	// alt text that doesn't say what's there, like the editor's default, or that it's a logo, which is decoration
 	$no_alt = function ( $alt ) {
@@ -9555,7 +9610,7 @@ function markdown_to_plain_text( string $text ): string {
 	};
 
 	// linked images
-	$text = preg_replace_callback( "/\[!\[([^\]]*)\]\($url_re\)\]\($url_re\)/", function ( $m ) use ( $no_alt ) {
+	$text = $safe( preg_replace_callback( "/\[!\[([^\]]*)\]\($url_re\)\]\($url_re\)/", function ( $m ) use ( $no_alt ) {
 
 		$alt  = trim( $m[1] );
 		$link = trim( $m[3] );
@@ -9565,85 +9620,70 @@ function markdown_to_plain_text( string $text ): string {
 		}
 
 		return $alt . ' (' . $link . ')';
-	}, $text );
+	}, $text ), $text );
 
 	// images
-	$text = preg_replace( "/!\[[^\]]*\]\($url_re\)/", '', $text );
+	$text = $safe( preg_replace( "/!\[[^\]]*\]\($url_re\)/", '', $text ), $text );
 
-	// links
-	$text = preg_replace_callback( "/\[([^\[\]]*)\]\($url_re\)/", function ( $m ) {
+	// links, keeping the space around the text, so it can't join what's around the link
+	$text = $safe( preg_replace_callback( "/\[([^\[\]]*)\]\($url_re\)/", function ( $m ) {
 
-		$label = trim( $m[1] );
-		$url   = trim( $m[2] );
+		preg_match( '/^(\s*)(.*?)(\s*)$/s', $m[1], $parts );
 
-		if ( $url === '' || $url === '#' ) {
-			return $label;
+		list( , $before, $label, $after ) = $parts;
+
+		$url = trim( $m[2] );
+
+		// a link to somewhere on the same page, or with a scheme that's no use to someone reading, like javascript:
+		if ( $url === '' || $url[0] === '#' || ( preg_match( '@^([a-z][a-z0-9+.-]*):@i', $url, $scheme ) && ! in_array( strtolower( $scheme[1] ), [ 'http', 'https', 'mailto', 'tel', 'sms' ], true ) ) ) {
+			$url = '';
 		}
 
 		if ( $label === '' ) {
-			return '';
+			return $url === '' ? $before . $after : '';
 		}
 
-		// the text is the address already, like an email address, a phone number or the url
-		$bare = rawurldecode( preg_replace( '@^(mailto:|tel:|sms:|https?://)@i', '', $url ) );
+		if ( $url === '' ) {
+			return $before . $label . $after;
+		}
+
+		// the text is the address already, like an email address, a phone number or the url, without a mailto:'s ?subject=
+		$bare = rawurldecode( preg_replace( [ '~^(mailto:|tel:|sms:|https?://)~i', '~^([^?]+@[^?]+)\?.*$~' ], [ '', '$1' ], $url ) );
 		$is   = function ( $a, $b ) {
 			return strtolower( untrailingslashit( $a ) ) === strtolower( untrailingslashit( $b ) );
 		};
 
 		if ( $is( $label, $url ) || $is( $label, $bare ) ) {
-			return preg_match( '@^(mailto|tel|sms):@i', $url ) ? $label : $url;
+			return $before . ( preg_match( '@^(mailto|tel|sms):@i', $url ) ? $label : $url ) . $after;
 		}
 
 		// a phone number written differently than in its link
 		if ( preg_match( '@^(tel|sms):@i', $url ) && preg_replace( '/\D/', '', $label ) === preg_replace( '/\D/', '', $bare ) ) {
-			return $label;
+			return $before . $label . $after;
 		}
 
-		return $label . ' (' . $url . ')';
-	}, $text );
+		return $before . $label . ' (' . $url . ')' . $after;
+	}, $text ), $text );
 
-	// urls are set aside, so the underscores and asterisks in them aren't taken for emphasis
-	$urls = [];
-	$text = preg_replace_callback( '@(?:https?://|www\.|mailto:|tel:|sms:)\S+@i', function ( $m ) use ( &$urls ) {
-		$urls[] = $m[0];
+	$text = rtrim( decode_entities_but_markup( $text ) );
 
-		return "\x02" . ( count( $urls ) - 1 ) . "\x02";
-	}, $text );
+	// the spaces of markdown line breaks, and any others at the end of a line. These are Unicode, so the \xA0 byte of
+	// a non-breaking space in UTF-8 isn't taken for a space by itself, which would leave half a character.
+	$text = $safe( preg_replace( '/\h+$/mu', '', $text ), $text );
 
-	$lines = explode( "\n", $text );
-
-	foreach ( $lines as &$line ) {
-
-		// headings
-		$line = preg_replace( '/^\s{0,3}#{1,6}\s+/', '', $line );
-
-		// lists from html2markdown(), " * item" and " 1. item"
-		$line = preg_replace( '/^ ?\*\s+/', '- ', $line );
-		$line = preg_replace( '/^(\s{2,})\*\s+/', '$1- ', $line );
-		$line = preg_replace( '/^ (\d+\.\s)/', '$1', $line );
-
-		// bold, strikethrough, italics and code, but not the underscores and asterisks inside words and urls
-		$line = preg_replace( '/(?<![\w*])\*\*(?=\S)(.+?)\*\*(?![\w*])/u', '$1', $line );
-		$line = preg_replace( '/(?<![\w_])__(?=\S)(.+?)__(?![\w_])/u', '$1', $line );
-		$line = preg_replace( '/(?<!~)~~(?=\S)(.+?)~~(?!~)/u', '$1', $line );
-		$line = preg_replace( '/(?<![\w*])\*(?=\S)(.+?)\*(?![\w*])/u', '$1', $line );
-		$line = preg_replace( '/(?<![\w_])_(?=\S)(.+?)_(?![\w_])/u', '$1', $line );
-		$line = preg_replace( '/`([^`\n]+)`/', '$1', $line );
-
-		// the spaces of markdown line breaks, and any others at the end of a line
-		$line = rtrim( $line );
-	}
-
-	unset( $line );
-
-	$text = preg_replace_callback( "/\x02(\d+)\x02/", function ( $m ) use ( $urls ) {
-		return $urls[ (int) $m[1] ];
-	}, implode( "\n", $lines ) );
-
-	$text = decode_entities_but_markup( $text );
+	// what a left out image or link leaves at the start of a line: the space before it, or the | between it and
+	// the next link in a menu or social links. An indented list item keeps its indent.
+	$text = $safe( preg_replace( '/^\h*(?:\|\h*)+/mu', '', $text ), $text );
+	$text = $safe( preg_replace( '/(?:\h*\|)+$/mu', '', $text ), $text );
+	$text = $safe( preg_replace( '/\|(?:\h*\|)+/u', '|', $text ), $text );
+	$text = $safe( preg_replace( '/^\h++(?![-*+>]|\d+\.)/mu', '', $text ), $text );
 
 	// what the images that were left out leave behind
-	$text = preg_replace( "/\n{3,}/", "\n\n", $text );
+	$text = $safe( preg_replace( "/\n{3,}/", "\n\n", $text ), $text );
+
+	// a < that could start a tag or a comment, like "<img" or "</p" or "<!--", which a link's text that was trimmed
+	// could have joined to what came after it. A < before a space or a number is left as it reads.
+	$text = $safe( preg_replace( '@<(?=[a-z/!?])@i', '&lt;', $text ), $text );
 
 	return trim( $text );
 }

@@ -296,7 +296,7 @@ class Email extends Base_Object_With_Meta {
 		$content = $this->strip_html_tags( $content );
 
 		/**
-		 * Whether the Markdown the plain text is made in is turned into text that reads well as it is
+		 * Whether the Markdown links and images in the plain text are turned into text that reads well as it is
 		 *
 		 * @see markdown_to_plain_text()
 		 *
@@ -316,7 +316,10 @@ class Email extends Base_Object_With_Meta {
 		// &lt; and &gt; stay encoded, like in the rest of the plain text, see decode_entities_but_markup()
 		$pre_header = trim( decode_entities_but_markup( wp_strip_all_tags( $this->get_merged_pre_header() ) ) );
 
-		if ( $pre_header && apply_filters( 'groundhogg/email/plain_text_pre_header', true, $this ) && ! str_starts_with( ltrim( $content ), $pre_header ) ) {
+		// not when the content already opens with it, as its own line
+		$first_line = trim( strtok( ltrim( $content ), "\n" ) ?: '' );
+
+		if ( $pre_header && apply_filters( 'groundhogg/email/plain_text_pre_header', true, $this ) && $first_line !== $pre_header ) {
 			$content = $pre_header . "\n\n" . ltrim( $content );
 		}
 
@@ -1724,12 +1727,22 @@ class Email extends Base_Object_With_Meta {
 			$text );
 
 		// links keep where they go, as markdown links like the rest of the plain text, see markdown_to_plain_text()
-		$text = preg_replace_callback( '@<a\s[^>]*?\bhref\s*=\s*(["\'])(.*?)\1[^>]*>(.*?)</a>@siu', function ( $m ) {
-			$label = trim( preg_replace( '/\s+/u', ' ', wp_strip_all_tags( $m[3] ) ) );
+		// The href is a whole attribute, not the end of one like data-href, quoted or not, and a > in a quoted
+		// attribute doesn't end the tag.
+		$attrs = '(?:[^>"\']|"[^"]*+"|\'[^\']*+\')*?';
+		$links = preg_replace_callback( '@<a\s' . $attrs . '(?<![\w-])href\s*=\s*(?:"([^"]*+)"|\'([^\']*+)\'|([^\s"\'>]++))' . $attrs . '>(.*?)</a>@siu', function ( $m ) {
+			$label = trim( preg_replace( '/\s+/u', ' ', wp_strip_all_tags( $m[4] ) ) );
 			$label = str_replace( [ '[', ']' ], [ '(', ')' ], $label );
+			$href  = trim( $m[1] . $m[2] . $m[3] );
 
-			return '[' . $label . '](' . str_replace( ' ', '%20', trim( $m[2] ) ) . ')';
+			// spaces and unbalanced parentheses would end the markdown link early
+			$href = str_replace( [ ' ', '(', ')' ], [ '%20', '%28', '%29' ], $href );
+
+			return '[' . $label . '](' . $href . ')';
 		}, $text );
+
+		// when the pattern fails, the links are stripped like the other tags
+		$text = is_string( $links ) ? $links : $text;
 
 		$text = preg_replace( '@<br\s*/?>@iu', "\n", $text );
 

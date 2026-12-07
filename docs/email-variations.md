@@ -197,9 +197,10 @@ variation:
     from `block_plain_text()`.
   - Otherwise the saved footer is sent byte for byte, so a site in one language
     sees no difference.
-- Plain text made in PHP uses `html2markdown()`, which gives back UTF-8 characters
-  (accented letters, other scripts, emoji) but keeps `&lt;` and `&gt;`, so text
-  can't become a tag. Its 4th argument `false` keeps every entity, for a caller
+- Plain text made in PHP uses `html2plaintext()` (see `docs/email-plain-text.md`),
+  which is built on `html2markdown()`. That gives back UTF-8 characters (accented
+  letters, other scripts, emoji) but keeps `&lt;` and `&gt;`, so text can't become
+  a tag. `html2markdown()`'s 4th argument `false` keeps every entity, for a caller
   that decodes them itself (the docs search).
 
 ## A/B tests

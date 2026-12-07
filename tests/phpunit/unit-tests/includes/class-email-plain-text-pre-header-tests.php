@@ -94,7 +94,7 @@ class Email_Plain_Text_Pre_Header_Tests extends GH_UnitTestCase {
 	public function test_the_markdown_plain_text_is_sent_as_readable_text() {
 
 		$email = $this->email( 'Spots opened up' );
-		$email->plain_text = "[![Acme Logo](https://example.com/logo.png)](https://example.com/)\n\n### __Massages &amp; Facials__\n\n[BOOK NOW](https://example.com/book/)";
+		$email->plain_text = "[![Acme Logo](https://example.com/logo.png)](https://example.com/)\n\nMassages &amp; Facials\n\n[BOOK NOW](https://example.com/book/)";
 
 		$alt_body = $this->sent_alt_body( $email, $this->contact() );
 
@@ -109,6 +109,40 @@ class Email_Plain_Text_Pre_Header_Tests extends GH_UnitTestCase {
 		);
 
 		$this->assertSame( "Book your spot (https://example.com/book/) today.\nOr call us.", $alt_body );
+	}
+
+	public function test_html_email_links_are_read_from_the_href_attribute_only() {
+
+		$alt_body = $this->sent_alt_body(
+			$this->email( '', implode( '', [
+				'<p><a data-href="https://wrong.example.com/" href="https://right.example.com/">one</a></p>',
+				'<p><a href=\'https://single.example.com/\'>two</a></p>',
+				'<p><a href=https://unquoted.example.com/>three</a></p>',
+				'<p><a href="https://example.com/a(b">four</a></p>',
+			] ) ),
+			$this->contact()
+		);
+
+		$this->assertSame( implode( "\n\n", [
+			'one (https://right.example.com/)',
+			'two (https://single.example.com/)',
+			'three (https://unquoted.example.com/)',
+			'four (https://example.com/a%28b)',
+		] ), $alt_body );
+	}
+
+	public function test_an_html_email_keeps_text_that_only_looks_like_markdown() {
+
+		$alt_body = $this->sent_alt_body( $this->email( '', '<p># of items: 5</p><p>Name: ________</p><p>__init__</p>' ), $this->contact() );
+
+		$this->assertSame( "# of items: 5\n\nName: ________\n\n__init__", $alt_body );
+	}
+
+	public function test_a_pre_header_that_only_starts_the_first_line_is_still_added() {
+
+		$alt_body = $this->sent_alt_body( $this->email( 'Sale', '<p>Sale ends soon</p>' ), $this->contact() );
+
+		$this->assertSame( "Sale\n\nSale ends soon", $alt_body );
 	}
 
 	public function test_a_filter_can_keep_the_markdown() {

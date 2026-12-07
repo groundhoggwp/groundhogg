@@ -606,10 +606,10 @@ class Block_Registry {
 
 		// backwards compatibility
 		if ( ! empty( $props['shortcode'] ) ) {
-			return html2markdown( do_shortcode( $props['shortcode'] ) );
+			return html2plaintext( do_shortcode( $props['shortcode'] ) );
 		}
 
-		return html2markdown( do_shortcode( $content ) );
+		return html2plaintext( do_shortcode( $content ) );
 	}
 
 	/**

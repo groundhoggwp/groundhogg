@@ -11,7 +11,7 @@ use WP_HTML_Processor;
 use WP_HTML_Tag_Processor;
 use function Groundhogg\block_comment_json;
 use function Groundhogg\get_email_editor_footer;
-use function Groundhogg\html2markdown;
+use function Groundhogg\html2plaintext;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -702,7 +702,7 @@ class Email_Block_Renderer {
 					}
 				}
 
-				return implode( "  \n", [
+				return implode( "\n", [
 					'Copyright ' . $footer['business_name'],
 					$footer['address'],
 					self::markdown( implode( ' | ', $links ) ),
@@ -727,14 +727,14 @@ class Email_Block_Renderer {
 	}
 
 	/**
-	 * HTML as markdown-ish plain text, like extractPlainText() in the editor
+	 * HTML as plain text with Markdown links and images, like extractPlainText() in the editor, see html2plaintext()
 	 *
 	 * @param string $html
 	 *
 	 * @return string
 	 */
 	protected static function markdown( string $html ): string {
-		return $html === '' ? '' : trim( html2markdown( $html ) );
+		return $html === '' ? '' : html2plaintext( $html );
 	}
 
 	/**
