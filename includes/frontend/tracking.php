@@ -33,6 +33,17 @@ class Tracking {
 	const FORM_IMPRESSIONS_COOKIE = 'groundhogg-form-impressions';
 
 	/**
+	 * The UTM parameters that are saved to contact meta
+	 */
+	const UTM_KEYS = [
+		'utm_campaign',
+		'utm_content',
+		'utm_source',
+		'utm_medium',
+		'utm_term',
+	];
+
+	/**
 	 * Cookie expiry time in days
 	 *
 	 * @var int
@@ -830,44 +841,72 @@ class Tracking {
 	}
 
 	/**
+	 * The UTM parameters in the current request's query string.
+	 *
+	 * Only the known utm_* keys with plain, non-empty values are kept, sanitized.
+	 *
+	 * @return string[] e.g. [ 'utm_source' => 'newsletter', 'utm_campaign' => 'spring' ]
+	 */
+	public function get_utm_from_request() {
+
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read only, sanitized below
+		$utm = array_intersect_key( wp_unslash( $_GET ), array_flip( self::UTM_KEYS ) );
+
+		// Only plain values, an array like ?utm_source[]=x is dropped
+		$utm = array_filter( $utm, 'is_scalar' );
+		$utm = array_map( 'sanitize_text_field', $utm );
+
+		// Only the ones that are there
+		return array_filter( $utm, function ( $value ) {
+			return $value !== '';
+		} );
+	}
+
+	/**
 	 * IF the URL contains UTM variables save them to meta.
+	 *
+	 * For a known contact the meta is updated straight away, otherwise the UTM parameters are kept
+	 * in a cookie until the visitor submits a form.
+	 *
+	 * @see set_utm_parameters()
 	 *
 	 * @return void
 	 */
 	public function parse_utm() {
 
-		$utm_defaults = array(
-			'utm_campaign' => '',
-			'utm_content'  => '',
-			'utm_source'   => '',
-			'utm_medium'   => '',
-			'utm_term'     => '',
-		);
+		$utm = $this->get_utm_from_request();
 
-		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- not processed here
-		$utm = array_intersect_key( $_GET, $utm_defaults );
-
-		$has_utm = array_filter( array_values( $utm_defaults ) );
-
-		if ( ! $has_utm ) {
+		if ( empty( $utm ) ) {
 			return;
 		}
 
-		if ( $this->get_current_contact() ) {
+		$contact = $this->get_current_contact();
+
+		if ( $contact ) {
 
 			// If there is a contact, update their UTM stats to the one provided by the campaign
 			foreach ( $utm as $utm_var => $utm_val ) {
-				if ( ! empty( $utm_val ) ) {
-					$this->get_current_contact()->update_meta(
-						$utm_var,
-						sanitize_text_field( $utm_val )
-					);
-				}
+				$contact->update_meta( $utm_var, $utm_val );
 			}
-		} else if ( ! is_option_enabled( 'gh_disable_unnecessary_cookies' ) && has_accepted_cookies() ) {
-			// Save the UTM stuff as a cookie for future use.
-			set_cookie( self::UTM_COOKIE, wp_json_encode( $utm ), DAY_IN_SECONDS );
+
+			return;
 		}
+
+		if ( ! is_option_enabled( 'gh_disable_unnecessary_cookies' ) && has_accepted_cookies() ) {
+			// Save the UTM stuff as a cookie for future use.
+			$this->set_utm_cookie( $utm );
+		}
+	}
+
+	/**
+	 * Save the UTM parameters in a cookie, read back by set_utm_parameters() when a form is submitted.
+	 *
+	 * @param string[] $utm
+	 *
+	 * @return void
+	 */
+	protected function set_utm_cookie( $utm ) {
+		set_cookie( self::UTM_COOKIE, wp_json_encode( $utm ), DAY_IN_SECONDS );
 	}
 
 	/**

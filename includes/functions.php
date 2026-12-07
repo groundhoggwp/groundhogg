@@ -2218,19 +2218,23 @@ function set_utm_parameters( $contact ) {
 
 	$utm = get_cookie( Tracking::UTM_COOKIE );
 
-	if ( ! $utm ) {
+	if ( ! $utm || ! is_string( $utm ) ) {
 		return;
 	}
 
-	$utm = json_decode( $utm, true );
+	// WordPress slashes $_COOKIE, which breaks the JSON
+	$utm = json_decode( wp_unslash( $utm ), true );
 
-	if ( empty( $utm ) ) {
+	if ( empty( $utm ) || ! is_array( $utm ) ) {
 		return;
 	}
+
+	// The visitor can write the cookie, so only the UTM fields are taken from it
+	$utm = array_intersect_key( $utm, array_flip( Tracking::UTM_KEYS ) );
 
 	// If there is a contact, update their UTM stats to the one provided by the campaign
 	foreach ( $utm as $utm_var => $utm_val ) {
-		if ( ! empty( $utm_val ) ) {
+		if ( is_scalar( $utm_val ) && '' !== (string) $utm_val ) {
 			$contact->update_meta(
 				$utm_var,
 				sanitize_text_field( $utm_val )
