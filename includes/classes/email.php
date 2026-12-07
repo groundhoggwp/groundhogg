@@ -287,16 +287,40 @@ class Email extends Base_Object_With_Meta {
 		// content (it's a bare URL, not a link, hence the rename).
 		$content = str_replace( [ '#unsubscribe_link#', '#unsubscribe_url#' ], $this->get_unsubscribe_link(), $content );
 
-		// Fix markdown line breaks
-		$content = preg_replace( '/(?<=[^\\S])\h\\n/', "  \n", $content );
-
 		// Tracking must be enabled and there must be a valid event to track with
 //		if ( ! is_option_enabled( 'gh_disable_click_tracking' ) && $this->event && $this->event->exists() ) {
 //			$content = $this->convert_to_tracking_links( $content, 'plain' );
 //		}
 
 		// Re-strip
-		return $this->strip_html_tags( $content );
+		$content = $this->strip_html_tags( $content );
+
+		/**
+		 * Whether the Markdown the plain text is made in is turned into text that reads well as it is
+		 *
+		 * @see markdown_to_plain_text()
+		 *
+		 * @param bool  $readable
+		 * @param Email $email
+		 */
+		if ( apply_filters( 'groundhogg/email/readable_plain_text', true, $this ) ) {
+			$content = markdown_to_plain_text( $content );
+		} else {
+			// Fix markdown line breaks
+			$content = preg_replace( '/(?<=[^\\S])\h\\n/', "  \n", $content );
+		}
+
+		// Lead with the preheader. Some clients take the inbox preview from the plain text part
+		// (for example when a sending service rebuilds the MIME tree around the HTML), and
+		// without this they show the Markdown of whatever comes first, usually a logo image.
+		// &lt; and &gt; stay encoded, like in the rest of the plain text, see decode_entities_but_markup()
+		$pre_header = trim( decode_entities_but_markup( wp_strip_all_tags( $this->get_merged_pre_header() ) ) );
+
+		if ( $pre_header && apply_filters( 'groundhogg/email/plain_text_pre_header', true, $this ) && ! str_starts_with( ltrim( $content ), $pre_header ) ) {
+			$content = $pre_header . "\n\n" . ltrim( $content );
+		}
+
+		return $content;
 	}
 
 	/**
@@ -1698,6 +1722,16 @@ class Email extends Base_Object_With_Meta {
 			),
 			'',
 			$text );
+
+		// links keep where they go, as markdown links like the rest of the plain text, see markdown_to_plain_text()
+		$text = preg_replace_callback( '@<a\s[^>]*?\bhref\s*=\s*(["\'])(.*?)\1[^>]*>(.*?)</a>@siu', function ( $m ) {
+			$label = trim( preg_replace( '/\s+/u', ' ', wp_strip_all_tags( $m[3] ) ) );
+			$label = str_replace( [ '[', ']' ], [ '(', ')' ], $label );
+
+			return '[' . $label . '](' . str_replace( ' ', '%20', trim( $m[2] ) ) . ')';
+		}, $text );
+
+		$text = preg_replace( '@<br\s*/?>@iu', "\n", $text );
 
 		// replace certain steps with a line-break
 		$text = preg_replace(

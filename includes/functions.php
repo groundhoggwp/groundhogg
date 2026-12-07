@@ -9520,6 +9520,135 @@ function decode_entities_but_markup( string $text ): string {
 }
 
 /**
+ * The Markdown that the plain text version of an email is made in, as text that reads well as it is
+ *
+ * The editor and html2markdown() make Markdown from the HTML because it's a near one-to-one conversion, but someone
+ * reading the plain text sees the syntax, and a client that takes the inbox preview from the plain text shows it.
+ *
+ * - Images are left out. A linked image becomes its link, named by its alt text, unless the alt text says nothing.
+ * - Links become "text (url)", or just the url when the text is the url, or just the text when there's no url.
+ * - Headings, bold, italics, strikethrough and code lose their markers.
+ * - Line breaks lose the spaces that made them, entities are decoded (except &lt; and &gt;, see
+ *   decode_entities_but_markup()), and there's never more than one blank line in a row.
+ * - Lists, quotes and dividers are left as they are, they read fine.
+ *
+ * @param string $text
+ *
+ * @return string
+ */
+function markdown_to_plain_text( string $text ): string {
+
+	if ( $text === '' ) {
+		return '';
+	}
+
+	$text = str_replace( [ "\r\n", "\r" ], "\n", $text );
+
+	// a url, which can have parentheses in it, like tel:1%20(855)%20988-4552
+	$url_re = '((?:[^()\s]|\([^()\s]*\))*)';
+
+	// alt text that doesn't say what's there, like the editor's default, or that it's a logo, which is decoration
+	$no_alt = function ( $alt ) {
+		$alt = strtolower( trim( $alt ) );
+
+		return $alt === '' || in_array( $alt, [ 'image', 'img', 'photo', 'picture' ], true ) || preg_match( '/\blogo\b/', $alt );
+	};
+
+	// linked images
+	$text = preg_replace_callback( "/\[!\[([^\]]*)\]\($url_re\)\]\($url_re\)/", function ( $m ) use ( $no_alt ) {
+
+		$alt  = trim( $m[1] );
+		$link = trim( $m[3] );
+
+		if ( $no_alt( $alt ) || $link === '' || $link === '#' ) {
+			return '';
+		}
+
+		return $alt . ' (' . $link . ')';
+	}, $text );
+
+	// images
+	$text = preg_replace( "/!\[[^\]]*\]\($url_re\)/", '', $text );
+
+	// links
+	$text = preg_replace_callback( "/\[([^\[\]]*)\]\($url_re\)/", function ( $m ) {
+
+		$label = trim( $m[1] );
+		$url   = trim( $m[2] );
+
+		if ( $url === '' || $url === '#' ) {
+			return $label;
+		}
+
+		if ( $label === '' ) {
+			return '';
+		}
+
+		// the text is the address already, like an email address, a phone number or the url
+		$bare = rawurldecode( preg_replace( '@^(mailto:|tel:|sms:|https?://)@i', '', $url ) );
+		$is   = function ( $a, $b ) {
+			return strtolower( untrailingslashit( $a ) ) === strtolower( untrailingslashit( $b ) );
+		};
+
+		if ( $is( $label, $url ) || $is( $label, $bare ) ) {
+			return preg_match( '@^(mailto|tel|sms):@i', $url ) ? $label : $url;
+		}
+
+		// a phone number written differently than in its link
+		if ( preg_match( '@^(tel|sms):@i', $url ) && preg_replace( '/\D/', '', $label ) === preg_replace( '/\D/', '', $bare ) ) {
+			return $label;
+		}
+
+		return $label . ' (' . $url . ')';
+	}, $text );
+
+	// urls are set aside, so the underscores and asterisks in them aren't taken for emphasis
+	$urls = [];
+	$text = preg_replace_callback( '@(?:https?://|www\.|mailto:|tel:|sms:)\S+@i', function ( $m ) use ( &$urls ) {
+		$urls[] = $m[0];
+
+		return "\x02" . ( count( $urls ) - 1 ) . "\x02";
+	}, $text );
+
+	$lines = explode( "\n", $text );
+
+	foreach ( $lines as &$line ) {
+
+		// headings
+		$line = preg_replace( '/^\s{0,3}#{1,6}\s+/', '', $line );
+
+		// lists from html2markdown(), " * item" and " 1. item"
+		$line = preg_replace( '/^ ?\*\s+/', '- ', $line );
+		$line = preg_replace( '/^(\s{2,})\*\s+/', '$1- ', $line );
+		$line = preg_replace( '/^ (\d+\.\s)/', '$1', $line );
+
+		// bold, strikethrough, italics and code, but not the underscores and asterisks inside words and urls
+		$line = preg_replace( '/(?<![\w*])\*\*(?=\S)(.+?)\*\*(?![\w*])/u', '$1', $line );
+		$line = preg_replace( '/(?<![\w_])__(?=\S)(.+?)__(?![\w_])/u', '$1', $line );
+		$line = preg_replace( '/(?<!~)~~(?=\S)(.+?)~~(?!~)/u', '$1', $line );
+		$line = preg_replace( '/(?<![\w*])\*(?=\S)(.+?)\*(?![\w*])/u', '$1', $line );
+		$line = preg_replace( '/(?<![\w_])_(?=\S)(.+?)_(?![\w_])/u', '$1', $line );
+		$line = preg_replace( '/`([^`\n]+)`/', '$1', $line );
+
+		// the spaces of markdown line breaks, and any others at the end of a line
+		$line = rtrim( $line );
+	}
+
+	unset( $line );
+
+	$text = preg_replace_callback( "/\x02(\d+)\x02/", function ( $m ) use ( $urls ) {
+		return $urls[ (int) $m[1] ];
+	}, implode( "\n", $lines ) );
+
+	$text = decode_entities_but_markup( $text );
+
+	// what the images that were left out leave behind
+	$text = preg_replace( "/\n{3,}/", "\n\n", $text );
+
+	return trim( $text );
+}
+
+/**
  * Convert a small subset of Markdown to HTML.
  *
  * Supports:
