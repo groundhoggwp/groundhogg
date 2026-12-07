@@ -67,6 +67,23 @@ class Consent_API_Tests extends GH_UnitTestCase {
 		$this->assertTrue( has_accepted_cookies() );
 	}
 
+	public function test_an_empty_consent_type_does_not_count_as_a_consent_plugin() {
+
+		// The current API returns '' (not false) when the plugin is installed but nothing has set a type
+		foreach ( [ '', null, false ] as $type ) {
+
+			$GLOBALS['gh_test_consent_type'] = $type;
+			unset( $_COOKIE['my_consent'] );
+
+			$this->assertFalse( is_wp_consent_api_active() );
+			$this->assertFalse( has_accepted_cookies() );
+
+			$_COOKIE['my_consent'] = 'yes';
+
+			$this->assertTrue( has_accepted_cookies() );
+		}
+	}
+
 	public function test_a_visitor_who_allows_marketing_has_accepted_cookies() {
 
 		$this->consent_plugin( [ 'marketing' ] );

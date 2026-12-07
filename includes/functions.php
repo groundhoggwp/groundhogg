@@ -8031,9 +8031,10 @@ function collapse_string( $str, $size = 30 ) {
  * @return bool
  */
 function is_wp_consent_api_active() {
+	// wp_get_consent_type() is '' when no consent plugin has set a type (older versions of the API gave false)
 	return function_exists( 'wp_has_consent' )
 	       && function_exists( 'wp_get_consent_type' )
-	       && wp_get_consent_type() !== false;
+	       && ! empty( wp_get_consent_type() );
 }
 
 /**
