@@ -180,6 +180,14 @@ abstract class Roles {
 	 * been set up before and is left as it is. Otherwise every capability a site took away from a role, like
 	 * view_contact_pii, would come back. A capability added in an update is granted by that update.
 	 *
+	 * Known gaps, both rare:
+	 * - A role that had every one of a class's capabilities taken away looks like one that was never set up, so it
+	 *   gets them all back on the next activation. WP_Role::remove_cap() and role editors unset the key rather than
+	 *   set it to false, so there's nothing to tell them apart. An add-on's class has only a few capabilities, so that
+	 *   is likelier there than for core's.
+	 * - Old updates that called this to add a new capability to roles that already had others, like core 2.7.10 and
+	 *   Pipeline 3.0, now add nothing on a site that jumps straight from before them.
+	 *
 	 * It is advised that any custom roles have been added before calling this function.
 	 *
 	 * @return void

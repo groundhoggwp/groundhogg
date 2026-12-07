@@ -32,6 +32,10 @@ function _manually_load_plugin() {
  * manually install any DBs
  */
 function _manually_install_groundhogg() {
+	// The test database keeps its roles between runs, and activation leaves a role alone once it has any of its default
+	// caps, so a cap added since the roles were first set up would never arrive. Start every run from the defaults.
+	Plugin::instance()->roles->remove_caps();
+
 	Plugin::instance()->installer->activation_hook( false );
 
 	// WP_Roles::add_cap() doesn't update the cached WP_Role objects, so reload them or the new caps won't apply until the next run

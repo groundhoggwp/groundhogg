@@ -258,12 +258,12 @@ class AI_Tests extends GH_UnitTestCase {
 
 	public function test_administrators_and_marketers_can_use_ai() {
 
-		// the roles as installed, see Main_Roles::get_other_caps()
-		Plugin::instance()->roles->add_caps();
-		wp_roles()->for_site();
+		// the capabilities each role is installed with, see Main_Roles::get_other_caps(). Not add_caps() on the
+		// test site's roles, that leaves a role alone once it has any of them, so it would test nothing.
+		$roles = Plugin::instance()->roles;
 
 		foreach ( [ 'administrator' => true, 'marketer' => true, 'sales_manager' => false, 'sales_rep' => false ] as $role => $can ) {
-			$this->assertSame( $can, get_role( $role )->has_cap( AI::CAP ), $role );
+			$this->assertSame( $can, in_array( AI::CAP, call_user_func( [ $roles, "get_{$role}_caps" ] ), true ), $role );
 		}
 	}
 
