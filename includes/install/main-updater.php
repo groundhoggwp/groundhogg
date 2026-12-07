@@ -2,6 +2,7 @@
 
 namespace Groundhogg;
 
+use Groundhogg\AI\AI;
 use Groundhogg\Background\Add_Activity_Indexes;
 use Groundhogg\Background\Iterate_Over_List;
 use Groundhogg\Background\Migrate_Composed_Emails;
@@ -389,15 +390,49 @@ class Main_Updater extends Old_Updater {
 			],
 			'4.13' => [
 				'automatic'   => true,
-				'description' => __( 'Copy the thumbnails of email video blocks into the plugin\'s uploads folder, and update the emails that show them if the server lets them be loaded from there. The old copies are kept for emails that were already sent. Add a column to the emails table for email variations, like a version of an email in another language. Add the AI usage table, and the <code>use_ai</code> capability for administrators and marketers.', 'groundhogg' ),
+				'description' => __( 'Copy the thumbnails of email video blocks into the plugin\'s uploads folder, and update the emails that show them if the server lets them be loaded from there. The old copies are kept for emails that were already sent. Add a column to the emails table for email variations, like a version of an email in another language. Add the AI usage table. Give the <code>use_ai</code> capability to administrators and marketers, unless it was already set on their role. No other capability is changed.', 'groundhogg' ),
 				'callback'    => function () {
 					Email_Video_Thumbnail::copy_legacy_images();
 					get_db( 'emails' )->create_table(); // add parent_id
 					get_db( 'ai_usage' )->create_table();
-					Plugin::instance()->roles->add_caps();
+					self::grant_use_ai();
 				},
 			],
 		];
+	}
+
+	/**
+	 * Give the use_ai capability, and only that, to the roles that have it by default, administrators and marketers. A
+	 * role that has it set already, granted or not, is left as it is.
+	 *
+	 * Not Roles::add_caps(), that puts back every default capability of every role, including ones a site took away on
+	 * purpose like view_contact_pii or export_contacts. That is for installing only.
+	 *
+	 * @return void
+	 */
+	public static function grant_use_ai() {
+
+		$roles = Plugin::instance()->roles;
+
+		foreach ( wp_roles()->role_objects as $role_name => $role ) {
+
+			$method = "get_{$role_name}_caps";
+
+			// the roles that get it on a new install, see Main_Roles::get_other_caps()
+			if ( ! method_exists( $roles, $method ) || ! in_array( AI::CAP, call_user_func( [ $roles, $method ] ), true ) ) {
+				continue;
+			}
+
+			// WP_Role::add_cap() changes the role the caps of the current user were worked out from, WP_Roles::add_cap() doesn't
+			if ( ! array_key_exists( AI::CAP, $role->capabilities ) ) {
+				$role->add_cap( AI::CAP );
+			}
+		}
+
+		// updates run after the caps of the current user were worked out, so they would be without it until the next request
+		if ( is_user_logged_in() ) {
+			wp_get_current_user()->for_site( get_current_blog_id() );
+		}
 	}
 
 	/**
