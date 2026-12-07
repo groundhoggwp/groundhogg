@@ -1488,7 +1488,8 @@ function array_to_atts( $atts ) {
 				$value = esc_attr( trim( is_array( $value ) ? implode( ' ', $value ) : $value ) );
 				break;
 			case 'style':
-				$value = array_to_css( $value );
+				// array_to_css() returns strings as they are
+				$value = esc_attr( array_to_css( $value ) );
 				break;
 			case 'href':
 			case 'action':

@@ -2896,6 +2896,11 @@ class Replacements implements \JsonSerializable {
 
 		add_filter( 'excerpt_more', [ $this, 'post_excerpt_ellipses' ] );
 
+		// layout is also used as an element name, so only the known layouts get through
+		if ( ! in_array( $props['layout'], [ 'ul', 'ol', 'and', 'or', 'plain', 'grid', 'cards', 'h1', 'h2', 'h3', 'h4', 'h5' ], true ) ) {
+			$props['layout'] = 'ul';
+		}
+
         // force plain layout if not supported
 		if ( $this->context_is_plain() && ! in_array( $props['layout'], [ 'and', 'or', 'plain' ] ) ) {
 			$props['layout'] = 'plain';
@@ -2965,12 +2970,13 @@ class Replacements implements \JsonSerializable {
 						'padding'         => [ 'top' => 20, 'right' => 20, 'bottom' => 20, 'left' => 20 ]
 					] );
 
-//                    var_dump( $props );
-
-					extract( $card_style['padding'] );
+					// read the sides explicitly, extract() would let the props overwrite this closure's variables
+					$padding = is_array( $card_style['padding'] ) ? $card_style['padding'] : [];
 					unset( $card_style['padding'] );
 
-					$content_padding = implode( 'px ', [ $top, $right, $bottom, $left ] ) . 'px';
+					$content_padding = implode( 'px ', array_map( function ( $side ) use ( $padding ) {
+						return absint( $padding[ $side ] ?? 0 );
+					}, [ 'top', 'right', 'bottom', 'left' ] ) ) . 'px';
 
 					if ( ! $width ) {
 						$width = percentage( $props['columns'], 1 ) . '%';

@@ -383,7 +383,26 @@ class HTML {
 			$content = implode( '', $content );
 		}
 
-        return '<' . trim( esc_html( $e ) . ' ' . array_to_atts( $atts ) ) . '>' . $content . '</' . esc_html( $e ) . '>';
+		$e = $this->tag_name( $e );
+
+		return '<' . trim( $e . ' ' . array_to_atts( $atts ) ) . '>' . $content . '</' . $e . '>';
+	}
+
+	/**
+	 * Make sure an element name is just a tag name.
+	 *
+	 * esc_html() is not enough for the tag name position: it leaves / = ( ) alone,
+	 * so a name like svg/onload=alert(1) would come out as an active element.
+	 *
+	 * @param mixed  $tag
+	 * @param string $fallback used when $tag is not a valid tag name
+	 *
+	 * @return string
+	 */
+	public function tag_name( $tag, $fallback = 'div' ) {
+		$tag = is_string( $tag ) ? trim( $tag ) : '';
+
+		return preg_match( '/^[a-z][a-z0-9-]*$/i', $tag ) ? $tag : $fallback;
 	}
 
 	/**
@@ -399,12 +418,14 @@ class HTML {
 	 */
 	public function e( $tag = 'div', $atts = [], $content = '', $unused = false, $echo = false ) {
 
-		$self_closing = in_array( $tag, [ 'area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'source', 'track', 'wbr' ] );
+		$tag = $this->tag_name( $tag );
+
+		$self_closing = in_array( strtolower( $tag ), [ 'area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'source', 'track', 'wbr' ] );
 
 		if ( ! $self_closing ) {
 			$html = $this->wrap( $content, $tag, $atts );
 		} else {
-			$html = sprintf( '<%1$s %2$s/>', esc_html( $tag ), array_to_atts( $atts ) );
+			$html = sprintf( '<%1$s %2$s/>', $tag, array_to_atts( $atts ) );
 		}
 
 		if ( $echo === true ) {

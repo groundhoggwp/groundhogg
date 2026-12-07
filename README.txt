@@ -348,6 +348,7 @@ You can report security bugs through the Patchstack Vulnerability Disclosure Pro
 * FIXED PHP warning during plugin update checks when the store didn't send back a version for an extension.
 * FIXED PHP warning in the email editor when merge tags in a block were previewed without any block settings.
 * FIXED PHP notice when previewing an email in the email editor.
+* SECURITY A contributor could run JavaScript in an admin's browser by giving the `{posts}` merge tag a made-up layout in the `[ghr]` shortcode, which became an HTML element. Only the known layouts are used now, and tag names and style attributes are checked before output. Credit: AndrewN via Patchstack.
 
 = 4.13.1 (2026-12-01) =
 * ADDED 12 more email-safe fonts in the email editor: Segoe UI, Helvetica Neue, Cambria, Consolas, Lucida Console, Menlo, Gill Sans, Optima, Baskerville, Didot, Avenir and Franklin Gothic Medium.
