@@ -190,11 +190,89 @@ class Get_Flow_Tests extends GH_UnitTestCase {
 
 		$live = $this->get_flow( $created['id'], [ 'view' => 'live' ] );
 
-		$this->assertFalse( $live['has_unpublished_changes'] );
+		// the live view doesn't show the draft, but still says there is one
+		$this->assertTrue( $live['has_unpublished_changes'] );
 		$this->assertEquals( [ 'wait' ], wp_list_pluck( $live['steps'], 'title' ) );
 		$this->assertArrayNotHasKey( 'has_unpublished_changes', $live['steps'][0] );
 
 		$this->assertFalse( $funnel->is_editing() );
+
+		$this->assertTrue( $this->list_flow( $created['id'] )['has_unpublished_changes'] );
+	}
+
+	/**
+	 * The flow as groundhogg/list-flows returns it
+	 */
+	protected function list_flow( int $id ) {
+		$flows = $this->execute( 'groundhogg/list-flows', [] )['flows'];
+
+		return array_values( wp_list_filter( $flows, [ 'id' => $id ] ) )[0];
+	}
+
+	public function test_a_staged_delete_alone_is_reported_in_the_live_view() {
+
+		$created = $this->create_flow( [ [ 'type' => 'delay_timer' ], [ 'type' => 'delay_timer' ] ] );
+		$funnel  = new Funnel( $created['id'] );
+		$funnel->update( [ 'status' => 'active' ] );
+		$funnel->commit();
+
+		( new Step( $created['steps'][1]['id'] ) )->delete();
+
+		$live = $this->get_flow( $created['id'], [ 'view' => 'live' ] );
+
+		$this->assertTrue( $live['has_unpublished_changes'] );
+		// contacts still go through the deleted step until it's published
+		$this->assertCount( 2, $live['steps'] );
+
+		$this->assertTrue( $this->list_flow( $created['id'] )['has_unpublished_changes'] );
+	}
+
+	public function test_an_active_flow_without_a_draft_has_no_unpublished_changes() {
+
+		$created = $this->create_flow( [ [ 'type' => 'delay_timer' ] ] );
+		$funnel  = new Funnel( $created['id'] );
+		$funnel->update( [ 'status' => 'active' ] );
+		$funnel->commit();
+
+		$this->assertFalse( $this->get_flow( $created['id'] )['has_unpublished_changes'] );
+		$this->assertFalse( $this->get_flow( $created['id'], [ 'view' => 'live' ] )['has_unpublished_changes'] );
+		$this->assertFalse( $this->list_flow( $created['id'] )['has_unpublished_changes'] );
+	}
+
+	public function test_an_inactive_flow_has_no_unpublished_changes() {
+
+		$created = $this->create_flow( [ [ 'type' => 'delay_timer', 'title' => 'wait' ], [ 'type' => 'delay_timer' ] ] );
+
+		// written directly, there is no draft
+		( new Step( $created['steps'][0]['id'] ) )->update( [ 'step_title' => 'wait longer' ] );
+		( new Step( $created['steps'][1]['id'] ) )->delete();
+
+		$draft = $this->get_flow( $created['id'] );
+		$live  = $this->get_flow( $created['id'], [ 'view' => 'live' ] );
+
+		$this->assertEquals( 'inactive', $draft['status'] );
+		$this->assertFalse( $draft['has_unpublished_changes'] );
+		$this->assertFalse( $live['has_unpublished_changes'] );
+		$this->assertEquals( 'wait longer', $live['steps'][0]['title'] );
+		$this->assertFalse( $this->list_flow( $created['id'] )['has_unpublished_changes'] );
+	}
+
+	public function test_publishing_clears_the_flag_in_both_views() {
+
+		$created = $this->create_flow( [ [ 'type' => 'delay_timer', 'title' => 'wait' ] ] );
+		$funnel  = new Funnel( $created['id'] );
+		$funnel->update( [ 'status' => 'active' ] );
+		$funnel->commit();
+
+		( new Step( $created['steps'][0]['id'] ) )->update( [ 'step_title' => 'wait longer' ] );
+
+		$this->assertTrue( $this->get_flow( $created['id'], [ 'view' => 'live' ] )['has_unpublished_changes'] );
+
+		$published = $this->execute( 'groundhogg/publish-flow-changes', [ 'flow_id' => $created['id'] ] );
+
+		$this->assertFalse( $published['flow']['has_unpublished_changes'] );
+		$this->assertFalse( $this->get_flow( $created['id'], [ 'view' => 'live' ] )['has_unpublished_changes'] );
+		$this->assertFalse( $this->get_flow( $created['id'] )['has_unpublished_changes'] );
 	}
 
 	public function test_deleted_steps_are_unpublished_changes() {

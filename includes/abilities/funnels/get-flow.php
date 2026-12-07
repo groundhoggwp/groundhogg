@@ -17,7 +17,8 @@ use WP_Error;
  * By default it shows the draft: what the flow editor shows, with staged changes
  * merged in and new steps included (Funnel::while_editing()). On an active flow
  * that can differ from what contacts go through until the changes are
- * published, `view: "live"` shows that instead.
+ * published, `view: "live"` shows that instead. The flow's `has_unpublished_changes`
+ * says whether there is such a draft in both views, only the steps differ.
  *
  * Settings come back through Step_Type_Schema::export_settings(), in a form the
  * flow abilities accept again - including if_else's conditions as the stored
@@ -151,7 +152,7 @@ class Get_Flow extends Ability {
 						'type'        => 'string',
 						'enum'        => [ 'draft', 'live' ],
 						'default'     => 'draft',
-						'description' => __( '"draft" (default) includes changes that haven\'t been published yet. "live" is what contacts go through. Only differs for active flows.', 'groundhogg' ),
+						'description' => __( '"draft" (default) includes changes that haven\'t been published yet. "live" is what contacts go through. Only differs for active flows. The flow\'s has_unpublished_changes is the same in both views: when it\'s true in the "live" view, there is a draft with changes that aren\'t shown, read it with "draft".', 'groundhogg' ),
 					],
 				],
 			],
@@ -192,7 +193,7 @@ class Get_Flow extends Ability {
 				],
 				'has_unpublished_changes' => [
 					'type'        => 'boolean',
-					'description' => __( 'The flow is active and has changes (including deleted steps) contacts don\'t go through yet. Published with the flow editor\'s Update button.', 'groundhogg' ),
+					'description' => __( 'The flow is active and has changes (including deleted steps) contacts don\'t go through yet. Published with the flow editor\'s Update button. The same in the draft and live views, the live view just doesn\'t show the changes.', 'groundhogg' ),
 				],
 				'revision' => [
 					'type'        => 'string',
@@ -290,7 +291,8 @@ class Get_Flow extends Ability {
 			'status'                  => $funnel->get_status(),
 			'view'                    => $view,
 			'admin_link'              => $funnel->admin_link(),
-			'has_unpublished_changes' => $has_drafts && Flow_Changes::has_unpublished_changes( $funnel ),
+			// about the flow, not the view: reading what's live is when a caller most needs to know a draft is waiting
+			'has_unpublished_changes' => Flow_Changes::has_unpublished_changes( $funnel ),
 			'revision'                => self::revision( $funnel ),
 			'steps'                   => $tree,
 			'unplaced_steps'          => $unplaced,

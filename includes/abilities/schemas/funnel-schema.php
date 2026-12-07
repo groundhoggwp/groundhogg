@@ -2,6 +2,7 @@
 
 namespace Groundhogg\Abilities\Schemas;
 
+use Groundhogg\Abilities\Funnels\Flow_Changes;
 use Groundhogg\Funnel;
 use Groundhogg\Step;
 
@@ -39,6 +40,10 @@ class Funnel_Schema extends Schema {
 				],
 				'num_steps' => [
 					'type' => 'integer',
+				],
+				'has_unpublished_changes' => [
+					'type'        => 'boolean',
+					'description' => __( 'The flow is active and has a draft with changes (including deleted steps) contacts don\'t go through yet. Read it with groundhogg/get-flow. Staging a draft doesn\'t change last_updated, publishing it does.', 'groundhogg' ),
 				],
 				'date_created'  => self::datetime_schema(),
 				'last_updated'  => self::datetime_schema(),
@@ -90,13 +95,15 @@ class Funnel_Schema extends Schema {
 		}
 
 		$data = [
-			'id'           => $object->get_id(),
-			'title'        => $object->get_title(),
-			'status'       => $object->get_status(),
-			'is_active'    => $object->is_active(),
-			'num_steps'    => $object->get_num_steps(),
-			'date_created' => self::datetime( $object->date_created ),
-			'last_updated' => self::datetime( $object->last_updated ),
+			'id'                      => $object->get_id(),
+			'title'                   => $object->get_title(),
+			'status'                  => $object->get_status(),
+			'is_active'               => $object->is_active(),
+			'num_steps'               => $object->get_num_steps(),
+			// loads the steps of active flows, which is fine for a page of at most 50
+			'has_unpublished_changes' => Flow_Changes::has_unpublished_changes( $object ),
+			'date_created'            => self::datetime( $object->date_created ),
+			'last_updated'            => self::datetime( $object->last_updated ),
 		];
 
 		if ( in_array( 'steps', $include, true ) ) {

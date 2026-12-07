@@ -64,7 +64,8 @@ abilities (MCP/Abilities API). Written for developers and AI sessions picking th
 ### Tables
 
 - **`gh_funnels`**: `ID`, `title`, `status` (`active` | `inactive` | `archived`), `author`, `date_created`,
-  `last_updated`. Meta in **`gh_funnelmeta`**: `description`, `replacements` (the `{this_flow.key}`
+  `last_updated` (set when the flow is created, published, activated or deactivated; staging a draft or
+  editing an inactive flow doesn't move it). Meta in **`gh_funnelmeta`**: `description`, `replacements` (the `{this_flow.key}`
   merge tag values), and others.
 - **`gh_steps`**, one row per step. The columns and their sanitizers (`Step::sanitize_columns()`) are:
 
@@ -1264,7 +1265,8 @@ These are enforced by `class-abilities-schema-tests.php`:
   - `has_unpublished_changes` (draft view of an active flow);
   - `branches` (if/else always lists `yes` and `no`; a benchmark's inner branch is `then`).
 - Flow level:
-  - `has_unpublished_changes`;
+  - `has_unpublished_changes`: whether an active flow has a staged draft, the same in both views, so a
+    live read still says a draft is waiting. `list-flows` has it on each flow too;
   - **`revision`** = `md5( json( snapshot() ) )`: the draft's fingerprint;
   - `unplaced_steps` (steps whose branch owner is missing);
   - `admin_link`.
