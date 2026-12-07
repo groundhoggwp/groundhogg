@@ -97,7 +97,7 @@ class Staging_Environment_Tests extends GH_UnitTestCase {
 			'test as the domain'            => [ 'https://test.com', 'test.com', '1.2.3.4' ],
 			'staging as the domain'         => [ 'https://staging.com', 'staging.com', '1.2.3.4' ],
 			'staging inside a label'        => [ 'https://mystaging.example.com', 'mystaging.example.com', '1.2.3.4' ],
-			'staging joined to a word'      => [ 'https://staging-area.example.com', 'staging-area.example.com', '1.2.3.4' ],
+			'dev at the start of a word'    => [ 'https://devops-team.example.com', 'devops-team.example.com', '1.2.3.4' ],
 			'staging in the path'           => [ 'https://example.com/staging', 'example.com', '1.2.3.4' ],
 			'a private IP'                  => [ 'http://192.168.1.20', '192.168.1.20', '192.168.1.5' ],
 		];
@@ -134,6 +134,12 @@ class Staging_Environment_Tests extends GH_UnitTestCase {
 			'www before staging'      => [ 'https://www.staging.example.com' ],
 			'upper case'              => [ 'https://STAGING.Example.com' ],
 			'staging on a two part TLD' => [ 'https://staging.example.co.uk' ],
+			'client on an agency staging domain' => [ 'https://client.staging.agency.com' ],
+			'client on an agency dev domain'     => [ 'https://client.dev.agency.com' ],
+			'staging after a hyphen'             => [ 'https://shop-staging.example.com' ],
+			'dev after a hyphen'                 => [ 'https://site-dev.example.com' ],
+			'staging before a hyphen'            => [ 'https://staging-area.example.com' ],
+			'numbered after a hyphen'            => [ 'https://shop-staging2.example.com' ],
 		];
 	}
 

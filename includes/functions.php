@@ -10278,7 +10278,8 @@ function detect_staging_environment() {
 	if ( function_exists( 'wp_get_environment_type' ) ) {
 		$env = wp_get_environment_type();
 
-		if ( in_array( $env, [ 'local', 'staging', 'development' ], true ) ) {
+		// not 'local': Local writes it into wp-config.php, and a site built there and moved live can keep it
+		if ( in_array( $env, [ 'staging', 'development' ], true ) ) {
 			return true;
 		}
 	}
@@ -10311,8 +10312,11 @@ function detect_staging_environment() {
  *
  * - localhost, or a loopback IP (127.x.x.x, ::1)
  * - a top-level domain reserved for local use: .local, .localhost or .test
- * - a staging subdomain, e.g. staging.example.com, dev.example.com or staging2.example.com. Only the leftmost label
- *   (after www.) counts, and only when the host has 3 or more labels, so domains like dev.to or test.com don't.
+ * - a staging subdomain: one of staging, dev, development, test, sandbox or preview (optionally numbered, like
+ *   staging2) as a label of the subdomain or a hyphenated part of one. So staging.example.com, client.staging.agency.com
+ *   and shop-staging.example.com count, but mystaging.example.com doesn't. Only labels before the last two are
+ *   looked at, so domains like dev.to or test.com don't count. On a two part TLD like .co.uk that makes test.co.uk
+ *   count, which the constant or the filter can override.
  *
  * @param string $host a host name, without the scheme or port
  *
@@ -10346,7 +10350,16 @@ function is_staging_host( $host ) {
 		array_shift( $labels );
 	}
 
-	return count( $labels ) > 2 && preg_match( '/^(staging|development|dev|test|sandbox|preview)\d*$/', $labels[0] ) === 1;
+	// the subdomain, without the domain and the TLD
+	foreach ( array_slice( $labels, 0, - 2 ) as $label ) {
+		foreach ( explode( '-', $label ) as $part ) {
+			if ( preg_match( '/^(staging|development|dev|test|sandbox|preview)\d*$/', $part ) ) {
+				return true;
+			}
+		}
+	}
+
+	return false;
 }
 
 /**
