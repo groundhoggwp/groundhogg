@@ -96,8 +96,8 @@ Every request has the same envelope. `type` says what kind of message it is.
   `groundhogg/demo_host_suffixes` adds hosts. An InstaWP site on its own domain is found by the must-use plugins
   InstaWP installs (`is_instawp_site()`): files named `0-iwp-*.php`, or any must-use plugin with InstaWP as its
   author. InstaWP also hosts live sites, and those count as demo too.
-- **Otherwise** `wp_get_environment_type()`, except that a site `is_staging_environment()` detects (host signals,
-  staging subdomains, `GROUNDHOGG_IS_STAGING`) reports `staging` even when WordPress says `production`.
+- **Otherwise** `wp_get_environment_type()`, except that a site `is_staging_environment()` detects (hosting
+  platform signals, a local or staging `home_url()` host, `GROUNDHOGG_IS_STAGING`) reports `staging` even when WordPress says `production`.
 
 Demo sites matter on their own: hundreds of demo sites were handed out over the years, and sandbox sites are mostly
 people trying a plugin. Counted as production, both would inflate active installs and drag down retention.

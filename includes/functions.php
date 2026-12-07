@@ -10242,6 +10242,10 @@ function get_by_dotn($data, $path, $default = null) {
 /**
  * Best-effort detection of staging / dev environments
  *
+ * Only the site itself is judged (constants, the environment type and the site's own address), never the current
+ * request. Cron, loopback, CLI and admin requests must all get the same answer, otherwise a live site's queued email
+ * can be logged instead of sent while the admin screens show nothing wrong.
+ *
  * @return bool
  */
 function is_staging_environment() {
@@ -10251,11 +10255,27 @@ function is_staging_environment() {
 		return (bool) GROUNDHOGG_IS_STAGING;
 	}
 
+	/**
+	 * Filter whether the site is treated as a staging site, in which case marketing and transactional emails are logged
+	 * instead of sent unless outgoing email in staging is allowed. The GROUNDHOGG_IS_STAGING constant overrides this.
+	 *
+	 * @param bool $is_staging whether a staging environment was detected
+	 */
+	return (bool) apply_filters( 'groundhogg/is_staging_environment', detect_staging_environment() );
+}
+
+/**
+ * The detection part of is_staging_environment(), without the constant or the filter
+ *
+ * @return bool
+ */
+function detect_staging_environment() {
+
 	// --- 1. WordPress environment (definitive if set correctly) ---
 	if ( function_exists( 'wp_get_environment_type' ) ) {
 		$env = wp_get_environment_type();
 
-		if ( in_array( $env, [ 'staging', 'development' ], true ) ) {
+		if ( in_array( $env, [ 'local', 'staging', 'development' ], true ) ) {
 			return true;
 		}
 	}
@@ -10277,34 +10297,53 @@ function is_staging_environment() {
 		return true;
 	}
 
-	// --- 3. Local environments (very safe to assume staging) ---
-    // phpcs:ignore WordPress.Security we're not saving this anywhere
-	$host = $_SERVER['HTTP_HOST'] ?? '';
+	// --- 3. The site's own address, which is the same for every request ---
+	return is_staging_host( wp_parse_url( home_url(), PHP_URL_HOST ) );
+}
 
-	if (
-		$host === 'localhost' ||
-		$host === '127.0.0.1' ||
-		str_contains( $host, '.local' ) ||
-		str_contains( $host, '.test' ) ||
-		str_contains( $host, '.dev' ) ||
-		str_contains( $host, '.localhost' ) ||
-	    str_contains( $host, 'staging.' ) ||
-	    str_contains( $host, 'dev.' ) ||
-        str_contains( $host, 'development.' )
-	) {
+/**
+ * Whether a host name looks like a local or staging site
+ *
+ * Whole labels are matched, never substrings, so mydev.com, testimonials.com and the public .dev TLD don't count.
+ *
+ * - localhost, or a loopback IP (127.x.x.x, ::1)
+ * - a top-level domain reserved for local use: .local, .localhost or .test
+ * - a staging subdomain, e.g. staging.example.com, dev.example.com or staging2.example.com. Only the leftmost label
+ *   (after www.) counts, and only when the host has 3 or more labels, so domains like dev.to or test.com don't.
+ *
+ * @param string $host a host name, without the scheme or port
+ *
+ * @return bool
+ */
+function is_staging_host( $host ) {
+
+	// [::1] => ::1, and drop the trailing dot of a fully qualified name
+	$host = rtrim( trim( strtolower( trim( (string) $host ) ), '[]' ), '.' );
+
+	if ( $host === '' ) {
+		return false;
+	}
+
+	if ( $host === 'localhost' ) {
 		return true;
 	}
 
-    if ( utils()->location->get_real_ip() === '::1' ){
-        return true;
-    }
+	if ( filter_var( $host, FILTER_VALIDATE_IP ) ) {
+		return str_starts_with( $host, '127.' ) || inet_pton( $host ) === inet_pton( '::1' );
+	}
 
-	// --- 4. Heuristic (last resort) ---
-	if ( $host && preg_match( '/(^|\.)((staging|dev|test|sandbox|preview))(\.|$)/i', $host ) ) {
+	$labels = explode( '.', $host );
+
+	// .dev is a public TLD, so it isn't one of these
+	if ( in_array( end( $labels ), [ 'local', 'localhost', 'test' ], true ) ) {
 		return true;
 	}
 
-	return false;
+	if ( $labels[0] === 'www' ) {
+		array_shift( $labels );
+	}
+
+	return count( $labels ) > 2 && preg_match( '/^(staging|development|dev|test|sandbox|preview)\d*$/', $labels[0] ) === 1;
 }
 
 /**

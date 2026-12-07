@@ -104,8 +104,7 @@ overwrite it:
     filter. InstaWP on any domain is also found by its must-use plugins (`is_instawp_site()`: `0-iwp-*.php`, or a
     must-use plugin authored by InstaWP).
   - Otherwise `wp_get_environment_type()`, except that a production site `is_staging_environment()` spots counts as
-    `staging`. That check looks at the request's host, which a real cron job doesn't have. Demo detection uses
-    `home_url()` instead.
+    `staging`. Both checks go by `home_url()`, never the request, so they work in cron too.
 
 ### Sending
 
