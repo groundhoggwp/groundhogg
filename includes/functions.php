@@ -2222,6 +2222,9 @@ function set_utm_parameters( $contact ) {
 		return;
 	}
 
+	// used once, so a later form submit can't write these over newer values from an email click
+	delete_cookie( Tracking::UTM_COOKIE );
+
 	// WordPress slashes $_COOKIE, which breaks the JSON
 	$utm = json_decode( wp_unslash( $utm ), true );
 

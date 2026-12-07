@@ -889,6 +889,11 @@ class Tracking {
 				$contact->update_meta( $utm_var, $utm_val );
 			}
 
+			// a cookie from an earlier visit is older than these, and would overwrite them when a form is submitted
+			if ( get_cookie( self::UTM_COOKIE ) ) {
+				delete_cookie( self::UTM_COOKIE );
+			}
+
 			return;
 		}
 

@@ -203,5 +203,54 @@ class Tracking_Utm_Tests extends GH_UnitTestCase {
 
 		$this->assertSame( 'newsletter', $contact->get_meta( 'utm_source' ) );
 		$this->assertSame( 'spring', $contact->get_meta( 'utm_campaign' ) );
+
+		// used once
+		$this->assertArrayNotHasKey( Tracking::UTM_COOKIE, $_COOKIE );
+	}
+
+	/**
+	 * The visitor can write the cookie, so it must not be a way to set any other meta on the contact
+	 */
+	public function test_only_utm_fields_are_taken_from_the_cookie() {
+
+		$_COOKIE[ Tracking::UTM_COOKIE ] = wp_slash( wp_json_encode( [
+			'utm_source'   => 'newsletter',
+			'gdpr_consent' => 'yes',
+			'birthday'     => '2000-01-01',
+			'utm_medium'   => [ 'x' ],
+		] ) );
+
+		$contact = get_contactdata( self::factory()->contacts->create() );
+
+		set_utm_parameters( $contact );
+
+		$this->assertSame( 'newsletter', $contact->get_meta( 'utm_source' ) );
+		$this->assertEmpty( $contact->get_meta( 'gdpr_consent' ) );
+		$this->assertEmpty( $contact->get_meta( 'birthday' ) );
+		$this->assertEmpty( $contact->get_meta( 'utm_medium' ) );
+	}
+
+	/**
+	 * A cookie from an earlier visit must not overwrite newer values the contact got from an email click
+	 */
+	public function test_a_known_contact_clears_an_older_cookie() {
+
+		$_COOKIE[ Tracking::UTM_COOKIE ] = wp_slash( wp_json_encode( [ 'utm_source' => 'older' ] ) );
+
+		$contact_id = self::factory()->contacts->create();
+
+		$this->visit( [ 'utm_source' => 'newer' ] );
+
+		$tracking = $this->tracking_spy();
+		$tracking->add_tracking_cookie_param( 'contact_id', $contact_id );
+		$tracking->parse_utm();
+
+		$this->assertArrayNotHasKey( Tracking::UTM_COOKIE, $_COOKIE );
+
+		// a form submit afterwards
+		$contact = get_contactdata( $contact_id );
+		set_utm_parameters( $contact );
+
+		$this->assertSame( 'newer', $contact->get_meta( 'utm_source' ) );
 	}
 }
