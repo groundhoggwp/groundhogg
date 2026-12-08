@@ -334,13 +334,16 @@ You can report security bugs through the Patchstack Vulnerability Disclosure Pro
 
 == Changelog ==
 
-= 4.14 (2026-12-07) =
+= 4.14 (2026-12-08) =
 * ADDED Translate emails with WPML: send an email to WPML from the Variations panel to translate it in Translation Management, then "Get from WPML" brings the translations into its language versions. Needs WPML String Translation.
 * ADDED AI assistants can save a group of contacts as a saved search, like customers who opened an email in the last 30 days, to use later for a broadcast or a flow, and can rename one or change its filters. They can also show an email block only to some contacts, described like a contact search.
 * TWEAKED The email editor's header says when the open email is a language version, like "French (France) version", or an A/B test version.
 * TWEAKED The email editor offers every font weight from 100 to 900. Weights like 800 showed as 300.
-* TWEAKED An email's plain text version starts with its preheader and reads as text, with links as "text (url)", instead of Markdown. Inboxes that preview the plain text showed the Markdown of the first block, usually a linked logo.
-* TWEAKED Bold, italics and headings in an email's plain text version are just their words, without Markdown like `**` or `#`, including in merge tags that give HTML. For emails written in HTML, it leaves out styles, scripts and Outlook's conditional comments, and table columns start on their own lines. The plain text of existing emails is updated in the background.
+* TWEAKED An email's plain text version reads as text instead of Markdown. Inboxes that preview the plain text showed the Markdown of the first block, usually a linked logo.
+ * It starts with the preheader, links read as "text (url)", and bold, italics and headings are just their words, including in merge tags that give HTML.
+ * For emails written in HTML it leaves out styles, scripts and Outlook's conditional comments, and table columns start on their own lines.
+ * The preferences and email archive link emails get a plain text version too, and merge tag links like `{unsubscribe_link}` work in the plain text of emails built by AI assistants.
+ * The plain text of existing emails is updated in the background.
 * FIXED Subject lines showed codes like `&amp;` and `&#8217;` in the inbox when a merge tag's value, like a post title, had an ampersand or apostrophe.
 * FIXED Saving an email broke a block whose settings had a double quote in them, like a video title in quotes, so the block showed up in the email as text. Saving also changed `--` and `>` in settings like a block's custom CSS.
 * FIXED Since 4.13.1, emails built with blocks lost their base font, and the subject and preview text above an email's browser view showed in the browser's default font.
