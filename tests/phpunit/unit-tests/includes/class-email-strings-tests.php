@@ -121,6 +121,18 @@ class Email_Strings_Tests extends GH_UnitTestCase {
 		$this->assertStringContainsString( '<p>Bonjour <b style="color:red">monde</b><br>encore</p>', $content );
 		$this->assertStringContainsString( '<td>Cellule &amp; plus</td>', $content );
 		$this->assertStringContainsString( '<title>Page</title>', $content );
+
+		// the plain text is made again from the translation, like the editor makes it, not left empty
+		$email      = new Email( $email->get_id() );
+		$plain_text = $email->plain_text;
+		// saved through email_kses(), like the editor's
+		$this->assertSame( \Groundhogg\email_kses( ltrim( preg_replace( '/(\s*\n){3,}/', "\n\n", \Groundhogg\html2plaintext( $content ) ) ) ), $plain_text );
+		$this->assertStringContainsString( "Bonjour monde\nencore", $plain_text );
+		$this->assertStringNotContainsString( 'Page', $plain_text, 'not the <title> or the styles' );
+		$this->assertStringNotContainsString( 'color', $plain_text );
+
+		// and what's sent reads as it should
+		$this->assertStringContainsString( 'Cellule & plus', $email->get_merged_alt_body() );
 	}
 
 	/* writing */

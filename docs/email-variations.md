@@ -145,6 +145,9 @@ variation:
     `get-email-strings`, `set-email-strings`, the translate job's result, and the
     editor's data for a language variation, so nobody calls a translation done
     while those are left.
+- `set()` makes the plain text again from the translated content, as the editor does
+  when it saves: with the block renderer for a block email, with `html2plaintext()`
+  for an HTML one. Plain text is never translated as strings of its own.
 - `set()` is all or nothing: an unknown key or a lost placeholder changes nothing,
   unless `$skip_invalid`, which the AI job uses. A string given its own text is
   confirmed as the same in both languages, like a name.

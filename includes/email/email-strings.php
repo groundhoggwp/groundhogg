@@ -413,8 +413,9 @@ class Email_Strings {
 				// a fresh copy, see Email_Variations::fresh()
 				( new Email( $email->get_id() ) )->update_meta( 'css', $made['css'] );
 			} else {
-				$data['content']    = email_kses( $content );
-				$data['plain_text'] = '';
+				$data['content'] = email_kses( $content );
+				// like setHTML() in the editor
+				$data['plain_text'] = ltrim( preg_replace( '/(\s*\n){3,}/', "\n\n", html2plaintext( $data['content'] ) ) );
 			}
 		}
 
