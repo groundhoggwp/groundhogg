@@ -1466,12 +1466,55 @@
     return __extractPlainText(doc.body)
   }
 
+  // elements whose contents aren't shown
+  const PLAIN_TEXT_HIDDEN = [
+    'head',
+    'title',
+    'style',
+    'script',
+    'noscript',
+    'template',
+    'object',
+    'embed',
+    'noembed',
+    'iframe',
+  ]
+
+  // elements that start on a new line, unless they come first, so the columns of a layout table don't run together
+  const PLAIN_TEXT_BLOCKS = [
+    'div',
+    'table',
+    'thead',
+    'tbody',
+    'tfoot',
+    'tr',
+    'td',
+    'th',
+    'blockquote',
+    'center',
+    'section',
+    'article',
+    'header',
+    'footer',
+    'aside',
+    'nav',
+    'main',
+    'figure',
+    'figcaption',
+    'address',
+    'pre',
+    'dl',
+    'dt',
+    'dd',
+  ]
+
   /**
    * Parse HTML content to make better plain text emails
    *
    * Bold, italics, strikethrough and code are just their words, and headings just paragraphs: once that's Markdown it
    * can't be told apart from text like __init__ or "# of items". Links and images stay Markdown, and are made readable
-   * when the email is sent, once the merge tags in their urls are replaced. The same as html2plaintext() in PHP.
+   * when the email is sent, once the merge tags in their urls are replaced. What isn't shown, like styles, scripts and
+   * comments, is left out. The same as Email_Plain_Text in PHP, which html2plaintext() uses.
    *
    * @param node
    * @return {string|*}
@@ -1493,6 +1536,10 @@
     else if (node.nodeType === Node.ELEMENT_NODE) {
       const tagName = node.tagName.toLowerCase()
 
+      if (PLAIN_TEXT_HIDDEN.includes(tagName)) {
+        return ''
+      }
+
       let text = ''
       let index = Array.from(node.parentNode.childNodes).
         filter(node => node.nodeType === Node.ELEMENT_NODE).
@@ -1503,7 +1550,7 @@
       }
 
       if (tagName === 'a') {
-        return `[${ text }](${ node.getAttribute('href') })`
+        return `[${ text }](${ node.getAttribute('href') ?? '' })`
       }
 
       if (tagName === 'br') {
@@ -1511,7 +1558,8 @@
       }
 
       if (tagName === 'img') {
-        return `![${ node.alt || 'image' }](${ node.src })`
+        // the src as written, not made absolute, which would put the editor's url in front of a merge tag
+        return `![${ node.alt || 'image' }](${ node.getAttribute('src') ?? '' })`
       }
 
       if (tagName === 'li') {
@@ -1543,6 +1591,10 @@
         'ul',
         'ol',
       ].includes(tagName) && index > 0) {
+        return `\n${ text }`
+      }
+
+      if (PLAIN_TEXT_BLOCKS.includes(tagName) && index > 0) {
         return `\n${ text }`
       }
 

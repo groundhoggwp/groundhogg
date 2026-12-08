@@ -3,8 +3,8 @@
 use function Groundhogg\html2markdown;
 
 /**
- * html2markdown(), which makes the plain text version of emails: its text comes back as UTF-8 characters, whatever
- * the script and however the HTML wrote them, without text turning into markup
+ * html2markdown(), which makes Markdown for the docs search and the abilities' email outline: its text comes back as
+ * UTF-8 characters, whatever the script and however the HTML wrote them, without text turning into markup
  */
 class Html2Markdown_Tests extends GH_UnitTestCase {
 

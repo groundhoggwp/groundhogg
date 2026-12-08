@@ -54,6 +54,7 @@ class Autoloader {
 		'Bounce_Checker'                    => 'includes/email/bounce-checker.php',
 		'Email_Fonts'                       => 'includes/email/email-fonts.php',
 		'Email_Logger'                      => 'includes/email/email-logger.php',
+		'Email_Plain_Text'                  => 'includes/email/email-plain-text.php',
 		'Email_Strings'                     => 'includes/email/email-strings.php',
 		'Email_Variations'                  => 'includes/email/email-variations.php',
 		'Email_Video_Thumbnail'             => 'includes/email/email-video-thumbnail.php',

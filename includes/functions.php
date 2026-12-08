@@ -9522,45 +9522,21 @@ function decode_entities_but_markup( string $text ): string {
 /**
  * HTML as the plain text version of an email: the text, with links and images as Markdown links and images
  *
- * Like html2markdown(), but bold, italics, strikethrough and code are just their words and headings are just
- * paragraphs, because once that's Markdown it can't be told apart from text like __init__ or "# of items" to take it
- * out again. Links and images stay Markdown, which can, and are made readable when the email is sent, once the merge
- * tags in their urls are replaced, see markdown_to_plain_text().
+ * Bold, italics, strikethrough and code are just their words and headings are just paragraphs, because once that's
+ * Markdown it can't be told apart from text like __init__ or "# of items" to take it out again. Links and images stay
+ * Markdown, which can, and are made readable when the email is sent, once the merge tags in their urls are replaced,
+ * see markdown_to_plain_text(). What isn't shown, like styles, scripts and comments, is left out.
  *
- * The editor makes the same from a block's HTML, see __extractPlainText() in email-block-editor.js.
+ * The editor makes the same from HTML, see __extractPlainText() in email-block-editor.js.
  *
- * @param string $html
+ * @see Email_Plain_Text
+ *
+ * @param string $html a whole document or a fragment, like a block's HTML
  *
  * @return string
  */
 function html2plaintext( $html ): string {
-
-	$html = (string) $html;
-
-	if ( trim( $html ) === '' ) {
-		return '';
-	}
-
-	// emphasis and code are the words in them, and headings are paragraphs. <b> but not <br> or <blockquote>, and so on.
-	// A paragraph or a list ends with a blank line, like in the editor, where html2markdown() only starts a new line.
-	$unwrapped = preg_replace( [ '~</?(?:strong|b|em|i|u|del|s|strike|code)(?:\s[^>]*)?>~i', '~<(/?)h[1-6]\b~i', '~</(p|ul|ol)\s*>~i' ], [ '', '<$1p', '</$1><!--gh-blank-line-->' ], $html );
-	$text      = html2markdown( is_string( $unwrapped ) ? $unwrapped : $html );
-	$text      = str_replace( '<!--gh-blank-line-->', "\n", $text );
-
-	// html2markdown() writes PHP_EOL, which is \r\n on Windows
-	$text = str_replace( [ "\r\n", "\r" ], "\n", $text );
-
-	// DOMDocument encodes the braces of a merge tag in a link, like {unsubscribe_link}, which would stop it being
-	// replaced when the email is sent
-	$text = preg_replace_callback( '~\]\(([^()\s]*+)\)~', function ( $m ) {
-		return '](' . str_ireplace( [ '%7B', '%7D' ], [ '{', '}' ], $m[1] ) . ')';
-	}, $text ) ?? $text;
-
-	// lists as the editor writes them, line breaks without the spaces that make them in Markdown, and no more than one
-	// blank line in a row. Unicode, so the \xA0 byte of a non-breaking space in UTF-8 isn't taken for a space by itself.
-	$tidied = preg_replace( [ '~^ ?\* ~mu', '~^ (\d+\. )~mu', '~\h+$~mu', "~\n{3,}~u" ], [ '- ', '$1', '', "\n\n" ], $text );
-
-	return trim( is_string( $tidied ) ? $tidied : $text );
+	return Email_Plain_Text::from_html( (string) $html );
 }
 
 /**

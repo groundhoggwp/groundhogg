@@ -17,8 +17,10 @@ something worth previewing.
   `groundhogg/email/block_renderers` can give a `plain_text` callable (`$props, $renderer`), and
   anything else is `html2plaintext()` of the block's inner HTML. Keep the PHP output identical to
   the editor's `plainText()` for the same block.
-- **HTML editor emails** and older emails without saved plain text get it from their content at
-  send time, through `Email::strip_html_tags()`.
+- **HTML editor emails.** The editor saves `extractPlainText()` of the whole HTML when it changes
+  (`setHTML()`).
+- **Emails without saved plain text**, like very old ones, get it from their content at send time,
+  through `Email::strip_html_tags()`.
 
 ## The format that's saved
 
@@ -27,10 +29,15 @@ same thing:
 
 - Bold, italics, strikethrough, code and headings are just their words. No `**`, `_`, `~~`,
   backticks or `#`.
-- Paragraphs and headings are separated by a blank line. A `<br>` is a line break.
+- Paragraphs and headings start after a blank line. Divs, tables, rows and cells start on a new
+  line, so the columns of a layout table don't run together. A `<br>` is a line break.
 - Lists are `- item` and `1. item`, with a blank line after the list.
 - A divider is `---`.
-- Links and images stay Markdown: `[text](url)`, `![alt](src)` and `[![alt](src)](url)`.
+- Links and images stay Markdown: `[text](url)`, `![alt](src)` and `[![alt](src)](url)`, with the
+  `href` and `src` as written.
+- What isn't shown is left out: the `<head>`, `<style>`, `<script>`, `<noscript>`, `<template>`,
+  `<iframe>` and embeds, and comments, such as Outlook's `<!--[if mso]>` ones. A hidden preheader
+  `<div>` is text, so it's kept, usually as the first line.
 
 Links and images stay Markdown on purpose. When the email is saved, the URL is often still a merge
 tag (`{confirmation_link}`, `#unsubscribe_link#`, `http://{unsubscribe_link}`), so rules like
@@ -39,13 +46,23 @@ the real URL is known, at send time. `[text](url)` is also never something a per
 turning it into text there needs no guessing. Emphasis did need guessing (`__init__`, `# of items`,
 `* Terms apply` are all real text), which is why it isn't written in Markdown at all.
 
-`html2plaintext()` works around three things in `html2markdown()`:
+Both walk the HTML as a tree, element by element, with the same rules, so a change to one is a
+change to the other. In PHP that's `Groundhogg\Email_Plain_Text` (`includes/email/email-plain-text.php`):
 
-- DOMDocument encodes the braces of a merge tag in an `href` (`%7Bunsubscribe_link%7D`), which would
-  stop it being replaced, so they're decoded back in link URLs.
-- It writes `PHP_EOL`, which is `\r\n` on Windows, so line endings are normalised.
-- Its patterns use the `u` flag. Without it, `\h` takes the `\xA0` byte of a UTF-8 non-breaking
-  space for a space and leaves invalid UTF-8 behind.
+- `WP_HTML_Processor::create_full_parser()` reads the HTML as a browser's `DOMParser` does, so a
+  `<p>` or `<li>` left open is closed and what belongs in the `<head>` goes there.
+- It doesn't support some misnested markup yet, like `<b><p>a</b>b</p>` or
+  `<b><i>x</b></i>`, which is common in hand-written HTML. Then `WP_HTML_Tag_Processor` reads it as
+  it's written, closing an open `<a>` when another starts, and a `<p>`, `<li>` or cell when the next
+  one starts. The text can differ from the editor's there.
+- `<` and `>` in the text stay encoded as `&lt;` and `&gt;`, so the text can't become a tag. The
+  editor's text has them decoded.
+- The tidying at the end uses the `u` flag. Without it, `\h` takes the `\xA0` byte of a UTF-8
+  non-breaking space for a space and leaves invalid UTF-8 behind.
+
+`html2markdown()` is still used for real Markdown, like the docs search and the outline the abilities
+give of an email, but not for plain text: it turns a layout table into a Markdown table, keeps the
+contents of styles and scripts, and DOMDocument encodes the braces of merge tags in an `href`.
 
 ## When the email is sent
 
@@ -53,7 +70,8 @@ turning it into text there needs no guessing. Emphasis did need guessing (`__ini
 
 1. The saved plain text, or the content run through `strip_html_tags()` when there's none.
 2. For block emails, dynamic blocks are rendered for `'plain'` (`Block_Registry::parse_blocks()`).
-3. Merge tags, then the unsubscribe link.
+3. Merge tags, then the unsubscribe link. A merge tag that gives HTML and has no plain text version
+   of its own is put through `html2plaintext()` (`Replacements::add()`).
 4. `strip_html_tags()` again. It turns `<a>` into `[label](url)`, so links from merge tags end up in
    the same form.
 5. `markdown_to_plain_text()`, unless `groundhogg/email/readable_plain_text` returns false:

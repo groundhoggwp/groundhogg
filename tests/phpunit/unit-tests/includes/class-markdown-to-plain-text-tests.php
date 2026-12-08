@@ -233,4 +233,69 @@ TXT;
 		$this->assertSame( '__init__ and # of items and *starred*', html2plaintext( '<p>__init__ and # of items and *starred*</p>' ) );
 		$this->assertSame( '', html2plaintext( '' ) );
 	}
+
+	public function test_an_email_written_in_html_is_just_what_is_shown() {
+
+		// from the HTML editor: a whole document, styles, Outlook's conditional comments, a layout table and a script
+		$html = <<<HTML
+<!DOCTYPE html>
+<html>
+<head><title>Sale</title><style>.x { color: red }</style></head>
+<body>
+<style>@media (max-width: 600px) { .col { width: 100% } }</style>
+<div style="display:none;max-height:0;overflow:hidden">Our biggest sale</div>
+<!--[if mso]><table><tr><td><![endif]-->
+<table role="presentation" width="100%">
+	<tr>
+		<td><h1>Big <strong>sale</strong></h1><p>Hello {first},</p><p>Everything is <b>50% off</b>.</p></td>
+		<td>Second column</td>
+	</tr>
+</table>
+<!--[if mso]></td></tr></table><![endif]-->
+<p><a href="{unsubscribe_link}">Unsubscribe</a></p>
+<script>alert(1)</script>
+</body>
+</html>
+HTML;
+
+		$this->assertSame( "Our biggest sale\n\nBig sale\n\nHello {first},\n\nEverything is 50% off.\n\nSecond column\n\n[Unsubscribe]({unsubscribe_link})", html2plaintext( $html ) );
+	}
+
+	public function test_divs_rows_and_cells_start_new_lines() {
+
+		$this->assertSame( "a\nb\nc\nd\ne", html2plaintext( '<table><tr><td>a</td><td>b</td></tr><tr><td>c</td></tr></table><div>d</div><div>e</div>' ) );
+	}
+
+	public function test_what_is_left_open_is_closed_like_in_a_browser() {
+
+		$this->assertSame( "one\n\ntwo\n\n- a\n- b", html2plaintext( '<p>one<p>two<ul><li>a<li>b</ul>' ) );
+		$this->assertSame( '[x]() and ![image]()', html2plaintext( '<p><a>x</a> and <img alt=""></p>' ) );
+	}
+
+	public function test_misnested_tags_are_still_read() {
+
+		// WP_HTML_Processor doesn't support these yet, so they're read as they're written
+		$this->assertSame( 'ab', html2plaintext( '<b><p>a</b>b</p>' ) );
+		$this->assertSame( "Hi\n\n[a](x)[b](y) and c", html2plaintext( '<p>Hi</p><p><font><a href="x">a<a href="y">b</a> and <b><i>c</b></i></font></p>' ) );
+		$this->assertSame( "x\n\n- one\n- two", html2plaintext( '<b><i>x</b></i><ul><li>one<li>two</ul>' ) );
+	}
+
+	public function test_a_merge_tag_that_gives_html_is_plain_text_in_the_plain_text() {
+
+		\Groundhogg\replacements()->add( 'gh_test_html_hours', function () {
+			return '<style>p{}</style><h2>Hours</h2><p><b>Open</b> 9 to 5, <a href="https://example.com/visit">visit us</a></p>';
+		} );
+
+		try {
+			$this->assertSame( "Hours\n\nOpen 9 to 5, [visit us](https://example.com/visit)", \Groundhogg\do_replacements( '{gh_test_html_hours}', 0, 'plain' ) );
+		} finally {
+			\Groundhogg\replacements()->remove( 'gh_test_html_hours' );
+		}
+	}
+
+	public function test_text_that_could_be_a_tag_stays_encoded() {
+
+		$this->assertSame( 'a &lt;b&gt; c and 1 &lt; 2', html2plaintext( '<p>a &lt;b&gt; c and 1 &lt; 2</p>' ) );
+		$this->assertSame( '![x &lt;y&gt;](a.png)', html2plaintext( '<img src="a.png" alt="x &lt;y&gt;">' ) );
+	}
 }

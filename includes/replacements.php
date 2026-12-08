@@ -698,7 +698,7 @@ class Replacements implements \JsonSerializable {
 		if ( is_callable( $callback ) ) {
 
 			// If the plain callback is not callable
-			// Set it to a version that parses as markdown
+			// Set it to a version that gives the HTML as plain text, like the editor does, see html2plaintext()
 			if ( ! is_callable( $plain_callback ) ) {
 				$plain_callback = function ( ...$args ) use ( $callback ) {
 
@@ -706,7 +706,7 @@ class Replacements implements \JsonSerializable {
 
 					// contains HTML
 					if ( wp_strip_all_tags( $content ) !== $content ) {
-						$content = html2markdown( $content );
+						$content = html2plaintext( $content );
 					}
 
 					return $content;
