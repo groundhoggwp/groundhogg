@@ -238,9 +238,11 @@ if ( ! function_exists( __NAMESPACE__ . '\send_email_preferences_link' ) ) {
 		 */
 		$message = apply_filters( 'groundhogg/preferences/send_preferences_link_message', $message, $contact );
 
-		add_action( 'phpmailer_init', function ( $mailer ) use ( $message ) {
+		$plain_text = markdown_to_plain_text( html2plaintext( $message ) );
+
+		add_action( 'phpmailer_init', function ( $mailer ) use ( $plain_text ) {
 			// set AltBody
-			$mailer->AltBody = $message;
+			$mailer->AltBody = $plain_text;
 		} );
 
 		return \Groundhogg_Email_Services::send_transactional(
@@ -298,9 +300,11 @@ if ( ! function_exists( __NAMESPACE__ . '\send_archive_link' ) ) {
 		 */
 		$message = apply_filters( 'groundhogg/preferences/send_archive_link_message', $message, $contact );
 
-		add_action( 'phpmailer_init', function ( $mailer ) use ( $message ) {
+		$plain_text = markdown_to_plain_text( html2plaintext( $message ) );
+
+		add_action( 'phpmailer_init', function ( $mailer ) use ( $plain_text ) {
 			// set AltBody
-			$mailer->AltBody = $message;
+			$mailer->AltBody = $plain_text;
 		} );
 
 		return \Groundhogg_Email_Services::send_transactional(

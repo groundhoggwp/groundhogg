@@ -21,6 +21,8 @@ something worth previewing.
   (`setHTML()`).
 - **Emails without saved plain text**, like very old ones, get it from their content at send time,
   through `Email::strip_html_tags()`.
+- **The preferences and email archive link emails** (`templates/preferences.php`) aren't `Email`
+  objects. Their plain text is `markdown_to_plain_text( html2plaintext( $message ) )`.
 
 ## The format that's saved
 
@@ -107,8 +109,15 @@ Before 4.14 the editor wrote bold, italics, strikethrough, code and headings in 
 
 ## Open
 
-- Add-ons with blocks other than EDD and WooCommerce haven't been checked. A block whose
-  `plainText()` writes its own emphasis or headings should drop them, and one with a PHP renderer
-  entry gets rebuilt by the 4.14 task. Without one, its old text is kept until the email is saved
-  again.
-- Emails with a custom alt body (`alt_body` meta) aren't rebuilt.
+- Emails with a custom alt body (`alt_body` meta) aren't rebuilt. It's text people wrote
+  themselves.
+- WordPress's own emails sent through Groundhogg's `wp_mail()` (`includes/email/pluggable.php`)
+  have no plain text part.
+
+## Add-on blocks
+
+EDD and WooCommerce (cart blocks) write their plain text in the same format and have PHP renderer
+entries, so the 4.14 task rebuilds them with whichever version of the add-on is active when it runs.
+Countdown Timers' block has no plain text. A new add-on block whose `plainText()` writes emphasis or
+headings should drop them. Without a PHP renderer entry, its old text is kept until the email is
+saved again.

@@ -4,7 +4,7 @@ namespace Groundhogg\Abilities\Emails;
 
 use WP_Error;
 use function Groundhogg\email_kses;
-use function Groundhogg\html2markdown;
+use function Groundhogg\html2plaintext;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -1509,7 +1509,7 @@ class Email_Block_Document {
 
 			$text = ! empty( $block['children'] )
 				? $this->plain_text_of( $block['children'] )
-				: trim( html2markdown( $this->inner_html( $id ) ) );
+				: html2plaintext( $this->inner_html( $id ) );
 
 			$name = $block['type'] . ':' . $id;
 

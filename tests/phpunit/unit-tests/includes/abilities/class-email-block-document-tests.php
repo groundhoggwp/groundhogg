@@ -394,4 +394,15 @@ class Email_Block_Document_Tests extends GH_UnitTestCase {
 		// a dynamic block keeps its settings, so it's still rendered when sent
 		$this->assertStringContainsString( '<!--global:head {"templateId":"12"}--><!--/global:head-->', $plain );
 	}
+
+	public function test_plain_text_has_no_markdown_emphasis() {
+
+		$content = self::email( [
+			self::block( 'text', 'intro', '<h2>Big <em>news</em></h2><p>It is <b>here</b>, see <a href="https://example.com">this</a>.</p>' ),
+		] );
+
+		$plain = ( new Email_Block_Document( $content ) )->to_plain_text();
+
+		$this->assertSame( "<!--text:intro {}-->Big news\n\nIt is here, see [this](https://example.com).<!--/text:intro-->", $plain );
+	}
 }
