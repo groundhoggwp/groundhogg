@@ -167,9 +167,9 @@ class Activity extends DB {
 	}
 
 	/**
-	 * @param int   $row_id_or_where
-	 * @param array $data
-	 * @param array $where
+	 * @param int|string|array $row_id_or_where the row ID, or an array of where clauses
+	 * @param array            $data
+	 * @param array|string     $where           array of where clauses, Base_Object passes the primary key column name
 	 *
 	 * @return bool
 	 */
@@ -185,7 +185,8 @@ class Activity extends DB {
 			$this->packIP( $row_id_or_where );
 		}
 
-		if ( ! empty( $where ) ) {
+		// $where can be a column name, only arrays have an IP address to pack
+		if ( is_array( $where ) && ! empty( $where ) ) {
 			$this->packIP( $where );
 		}
 
