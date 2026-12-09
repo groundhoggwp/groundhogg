@@ -335,6 +335,11 @@ You can report security bugs through the Patchstack Vulnerability Disclosure Pro
 == Changelog ==
 
 = 4.14.1 =
+* FIXED With WPML or Polylang, the posts in an email's language version were in whatever language the site was being browsed in, not the version's language.
+ * A version lists the newest posts in its language, and posts picked in a block or the `{posts}` merge tag are swapped for their translations. A picked post without a translation still shows.
+ * Emails that aren't a language version list the posts in the site's default language.
+ * The email editor's previews and its post, category and tag pickers are in the open email's language.
+* FIXED Updating an activity through the REST API, or from an add-on, stopped with a fatal error.
 * SECURITY Hardened how merge tags are replaced in post content, through the `[ghr]` shortcode or blocks with merge tags turned on. Credit: btmc, via Patchstack.
 
 = 4.14 (2026-12-08) =
