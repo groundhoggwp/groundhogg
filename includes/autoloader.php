@@ -99,6 +99,7 @@ class Autoloader {
 		'Proxy_Service'                     => 'includes/utils/proxy-service.php',
 		'Supports_Errors'                   => 'includes/utils/supports-errors.php',
 		'HTML'                              => 'includes/utils/html.php',
+		'Html_Merge_Tags'                   => 'includes/utils/html-merge-tags.php',
 		'Utils'                             => 'includes/utils/utils.php',
 		'Email_Parser'                      => 'includes/utils/email-parser.php',
 		'Files'                             => 'includes/utils/files.php',

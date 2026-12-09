@@ -1029,6 +1029,23 @@ function do_replacements( $content = '', $contact_id = 0, $context = 'html' ) {
 }
 
 /**
+ * Replace merge tags in HTML someone else wrote, like post content, without letting them change its structure.
+ *
+ * Merge tags are only replaced inside a single run of text or a single attribute value,
+ * and attribute values are escaped, see Html_Merge_Tags.
+ *
+ * @param string      $html
+ * @param int|Contact $contact_id
+ *
+ * @return string
+ */
+function do_html_replacements( $html = '', $contact_id = 0 ) {
+	return Html_Merge_Tags::replace( (string) $html, function ( $piece ) use ( $contact_id ) {
+		return do_replacements( $piece, $contact_id );
+	} );
+}
+
+/**
  * Pass plain as the context to do_replacements
  *
  * @param string $content

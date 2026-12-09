@@ -70,7 +70,8 @@ function do_replacements_when_rendering_blocks( $content, $parsed_block, \WP_Blo
 	}
 
 	if ( isset_not_empty( $parsed_block['attrs'], 'ghReplacements' ) && ! empty( $content ) ) {
-		$content = do_replacements( $content );
+		// the block's HTML passed kses before the merge tags were replaced, so they can't be allowed to change its structure
+		$content = do_html_replacements( $content );
 	}
 
 	return $content;

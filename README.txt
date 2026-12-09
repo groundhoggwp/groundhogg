@@ -334,6 +334,9 @@ You can report security bugs through the Patchstack Vulnerability Disclosure Pro
 
 == Changelog ==
 
+= 4.14.1 =
+* SECURITY Hardened how merge tags are replaced in post content, through the `[ghr]` shortcode or blocks with merge tags turned on. Credit: btmc, via Patchstack.
+
 = 4.14 (2026-12-08) =
 * ADDED Translate emails with WPML: send an email to WPML from the Variations panel to translate it in Translation Management, then "Get from WPML" brings the translations into its language versions. Needs WPML String Translation.
 * ADDED AI assistants can save a group of contacts as a saved search, like customers who opened an email in the last 30 days, to use later for a broadcast or a flow, and can rename one or change its filters. They can also show an email block only to some contacts, described like a contact search.

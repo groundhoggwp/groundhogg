@@ -168,7 +168,8 @@ class Shortcodes {
 		// Deliberately not pre-resolved via get_contactdata() — leaving the contact argument
 		// empty lets Replacements::process() apply its own ambient-resolution gating (an
 		// unverified tracked contact only gets its own submitted data, not the full record).
-		return do_replacements( do_shortcode( $content ) );
+		// The content passed kses before the merge tags were replaced, so they can't be allowed to change its structure.
+		return do_html_replacements( do_shortcode( $content ) );
 	}
 
 	/**
