@@ -77,6 +77,7 @@ class Extension_Upgrader {
 		135217 => 'groundhogg-traffic-filter/groundhogg-traffic-filter.php',
 		135350 => 'groundhogg-postmark/groundhogg-postmark.php',
 		143328 => 'groundhogg-facebook-conversions-api/groundhogg-facebook-conversions-api.php',
+		201000 => 'groundhogg-suredonation/groundhogg-suredonation.php',
 	];
 
 	/**
