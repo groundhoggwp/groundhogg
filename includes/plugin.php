@@ -362,6 +362,7 @@ class Plugin {
 
 		new Plugin_Compatibility();
 		new Multilingual();
+		new Multilingual_Content();
 		new WPML_Email_Package();
 		new Email_Variations();
 		new Email_Strings();

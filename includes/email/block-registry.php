@@ -228,12 +228,14 @@ class Block_Registry {
 		$query->set( 'post_type', $post_type );
 		$query->set( 'post_status', 'publish' );
 
+		// Posts and terms picked in the editor are the ones of the email's language. In a language version they're
+		// swapped for their translations, see Multilingual::switch_language().
 		if ( $post_type === 'post' && ! empty( 'category' ) ) {
-			$query->set( $args['category_rel'] === 'all' ? 'category__and' : 'category__in', wp_parse_id_list( $args['category'] ) );
+			$query->set( $args['category_rel'] === 'all' ? 'category__and' : 'category__in', Multilingual::translate_ids( $args['category'], 'category' ) );
 		}
 
 		if ( $post_type === 'post' && ! empty( 'tag' ) ) {
-			$query->set( $args['tag_rel'] === 'all' ? 'tag__and' : 'tag__in', wp_parse_id_list( $args['tag'] ) );
+			$query->set( $args['tag_rel'] === 'all' ? 'tag__and' : 'tag__in', Multilingual::translate_ids( $args['tag'], 'post_tag' ) );
 		}
 
 		$tax_query = [];
@@ -254,11 +256,11 @@ class Block_Registry {
 				$tax_query[] = [
 					'taxonomy' => $taxonomy,
 					'field'    => 'term_id',
-					'terms'    => wp_parse_id_list( $terms ),
+					'terms'    => Multilingual::translate_ids( $terms, $taxonomy ),
 				];
 			} // ALL
 			else {
-				foreach ( $terms as $term ) {
+				foreach ( Multilingual::translate_ids( $terms, $taxonomy ) as $term ) {
 					$tax_query[] = [
 						'taxonomy' => $taxonomy,
 						'field'    => 'term_id',
@@ -274,11 +276,11 @@ class Block_Registry {
 		}
 
 		if ( ! empty( $args['include'] ) ) {
-			$query->set( 'post__in', wp_parse_id_list( $args['include'] ) );
+			$query->set( 'post__in', Multilingual::translate_ids( $args['include'], $post_type ) );
 		}
 
 		if ( ! empty( $args['exclude'] ) ) {
-			$query->set( 'post__not_in', wp_parse_id_list( $args['exclude'] ) );
+			$query->set( 'post__not_in', Multilingual::translate_ids( $args['exclude'], $post_type ) );
 		}
 
 		$query->set( 'offset', absint( $args['offset'] ) );
@@ -370,12 +372,16 @@ class Block_Registry {
 		// Replace the ID of the block with the Query ID so that the filters work
 		$props['id'] = $props['queryId'] ?? '';
 
+		add_action( 'pre_get_posts', [ Multilingual::class, 'picked_posts_in_any_language' ], 99 );
+
 		$query = new WP_Query( [
 			'posts_per_page' => $props['number'],
 			'orderby'        => $props['orderby'],
 			'order'          => $props['order'],
 			'post_status'    => 'publish'
 		] );
+
+		remove_action( 'pre_get_posts', [ Multilingual::class, 'picked_posts_in_any_language' ], 99 );
 
 		if ( ! $query->have_posts() ) {
 			return "No posts found";

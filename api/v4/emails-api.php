@@ -38,6 +38,8 @@ use function Groundhogg\is_template_site;
 use function Groundhogg\map_to_class;
 use function Groundhogg\maybe_explode;
 use function Groundhogg\process_events;
+use function Groundhogg\restore_lang;
+use function Groundhogg\switch_lang;
 use function Groundhogg\redact;
 use function Groundhogg\send_email_notification;
 
@@ -464,8 +466,16 @@ class Emails_Api extends Base_Object_Api {
 	 */
 	public function render_block( \WP_REST_Request $request ) {
 
-		$props = base64_json_decode( $request->get_param( 'props' ) );
-		$html  = Block_Registry::instance()->render_block( $props, '' );
+		$props    = base64_json_decode( $request->get_param( 'props' ) );
+		$switched = $this->switch_to_request_locale( $request );
+
+		try {
+			$html = Block_Registry::instance()->render_block( $props, '' );
+		} finally {
+			if ( $switched ) {
+				restore_lang();
+			}
+		}
 
 		return self::SUCCESS_RESPONSE( [
 			'content' => $html
@@ -481,10 +491,20 @@ class Emails_Api extends Base_Object_Api {
 	 */
 	public function parse_blocks( \WP_REST_Request $request ) {
 
-		define( 'GH_DOING_BLOCK_PREVIEW', true );
+		if ( ! defined( 'GH_DOING_BLOCK_PREVIEW' ) ) {
+			define( 'GH_DOING_BLOCK_PREVIEW', true );
+		}
 
-		$content = email_kses( $request->get_param( 'html' ) );
-		$html    = Block_Registry::instance()->parse_blocks( $content );
+		$content  = email_kses( $request->get_param( 'html' ) );
+		$switched = $this->switch_to_request_locale( $request );
+
+		try {
+			$html = Block_Registry::instance()->parse_blocks( $content );
+		} finally {
+			if ( $switched ) {
+				restore_lang();
+			}
+		}
 
 		return self::SUCCESS_RESPONSE( [
 			'content' => $html
@@ -1054,7 +1074,50 @@ class Emails_Api extends Base_Object_Api {
 		$email->set_preview_data( $data, $meta );
 		$email->enable_test_mode();
 
-		return self::SUCCESS_RESPONSE( [ 'item' => $email ] );
+		// a language version is previewed in its language, its posts included, and anything else with the posts of
+		// the site's default language, like they're sent
+		$locale = $email->is_variation() ? Multilingual::sanitize_locale( $email->get_meta( Email_Variations::LOCALE_KEY ) ) : '';
+
+		if ( $locale ) {
+			$switched = switch_lang( $locale );
+		} else {
+			$switched = Multilingual::is_active() && Multilingual::switch_language( Multilingual::get_default_locale(), false );
+		}
+
+		try {
+			// the preview is built when it's turned into JSON, so that happens while it's switched
+			$item = json_decode( wp_json_encode( $email ), true );
+		} finally {
+			if ( $switched ) {
+				restore_lang();
+			}
+		}
+
+		return self::SUCCESS_RESPONSE( [ 'item' => $item ] );
+	}
+
+	/**
+	 * Switch to the language given as ?locale= with a block preview, the language of the email open in the editor, so
+	 * its posts are the ones in that language
+	 *
+	 * @param WP_REST_Request $request
+	 *
+	 * @return bool whether it switched, then restore_lang() after
+	 */
+	protected function switch_to_request_locale( WP_REST_Request $request ): bool {
+
+		$locale = Multilingual::sanitize_locale( $request->get_param( 'locale' ) );
+
+		if ( ! $locale || ! Multilingual::is_site_locale( $locale ) ) {
+			return false;
+		}
+
+		// the original's preview is in the editor's language, with the posts of the site's default language
+		if ( $locale === Multilingual::get_default_locale() ) {
+			return Multilingual::switch_language( $locale, false );
+		}
+
+		return switch_lang( $locale );
 	}
 
 	/**

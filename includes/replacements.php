@@ -2800,8 +2800,9 @@ class Replacements implements \JsonSerializable {
 			// phpcs:ignore WordPress.DB.SlowDBQuery
 			'meta_value'     => $props['meta_value'],
 			'meta_compare'   => $props['meta_compare'],
-			'post__in'       => $props['include'],
-			'post__not_in'   => $props['exclude'],
+			// picked in the email's language, swapped for their translations in a language version
+			'post__in'       => Multilingual::translate_ids( $props['include'], is_string( $props['post_type'] ) ? $props['post_type'] : 'any' ),
+			'post__not_in'   => Multilingual::translate_ids( $props['exclude'], is_string( $props['post_type'] ) ? $props['post_type'] : 'any' ),
 			'no_found_rows'  => true,
 		];
 
@@ -2843,7 +2844,12 @@ class Replacements implements \JsonSerializable {
 			add_action( 'pre_get_posts', $filter_query );
 		}
 
+		// after the posts block's own filter, which sets the picked posts
+		add_action( 'pre_get_posts', [ Multilingual::class, 'picked_posts_in_any_language' ], 99 );
+
 		$query = new \WP_Query( $query_vars );
+
+		remove_action( 'pre_get_posts', [ Multilingual::class, 'picked_posts_in_any_language' ], 99 );
 
 		if ( $query_id ) {
 			remove_action( 'pre_get_posts', $filter_query );

@@ -82,10 +82,12 @@ Then:
   variation from the event, and a variation sends itself without resolving again.
 - `Email::get_sent_email()` is the version that actually went out, for callers that
   read the email back after sending.
-- The email is built in the variation's `variation_locale`, or else the contact's
-  language (`switch_to_locale()`), so the plugin's own text in it is in that
-  language too. The event queue also switches to the contact's language around
-  each event.
+- A variation is built in its `variation_locale` with `switch_lang()`, so the
+  plugin's own text and its posts and links are in that language. Anything else is
+  built in the contact's language (`switch_to_locale()`, for the plugin's text),
+  with the multilingual plugin on the site's default language for its posts. The
+  event queue also switches to the contact's locale around each event. See
+  "Switching language" below.
 - A variation can't be broadcast (`Broadcast::schedule()` refuses it) or sent alone
   with `send-email-template`.
 
@@ -119,6 +121,48 @@ Then:
     calls it again after a contact saves a new language.
   - It works because `templates/managed-page.php` is the plugin's own standalone
     template: everything on it is the plugin's gettext. No URLs in emails change.
+  - A version's browser view and archive page also switch the multilingual
+    plugin to its language (`switch_language( $locale, false )`), so its posts are
+    the ones it was sent with.
+- **Switching language.** WPML and Polylang keep a current language of their own,
+  set from the request (the URL, the admin's language switcher, a REST request's
+  `?lang=`, which WPML remembers for the next requests), and filter every post query
+  by it. `switch_to_locale()` doesn't change it. So:
+  - `switch_lang( $locale )` and `restore_lang()` (`Multilingual::switch_language()`
+    and `restore_language()`) switch WordPress' locale and fire
+    `groundhogg/multilingual/switch_content` and `restore_content`. They nest, and
+    every `true` from `switch_lang()` needs its `restore_lang()`. The plugin's
+    language switches even when WordPress doesn't have the locale's translation
+    files. `switch_language( $locale, false )` switches only the plugin's language.
+  - `Multilingual_Content` (`includes/compat/multilingual-content.php`) handles them:
+    `wpml_switch_language` for WPML, `PLL()->curlang` for Polylang, each keeping what
+    it switched from on a stack. TranslatePress translates output, not queries, so
+    it needs nothing.
+  - Posts and terms picked in a block are the email's own (`include`, `exclude`,
+    categories, tags, terms). `Multilingual::translate_ids()` swaps them for their
+    translations while switched (`wpml_object_id`, `pll_get_post`/`pll_get_term`,
+    filter `groundhogg/multilingual/translate_ids`). One without a translation stays.
+    Both plugins would then drop it from the query for being in the wrong language,
+    so a query with `post__in` skips their language filter:
+    `Multilingual::picked_posts_in_any_language()`, hooked on `pre_get_posts` at 99
+    only around the plugin's own post queries, fires
+    `groundhogg/multilingual/query_any_language`. WPML gets
+    `suppress_wpml_where_and_join_filter` in `$query->query`, which is where it reads
+    it. Polylang gets `lang => ''`, and the language clause it already added to the
+    tax query in `parse_query` is taken out.
+  - WPML restores with `wpml_switch_language( null )`, which pops its own stack of
+    switches. Switching back to the previous code instead pushes onto it and leaves
+    its "switched" flag on for the rest of the request.
+  - Used by `Email::send()`, the editor's email preview, and the block preview,
+    which takes the open email's language as `locale`. The editor gets
+    `languageSlugs`, `languageRest` and `defaultLocale`. The post and term pickers
+    search that language's REST root (`Multilingual::get_language_rest_roots()`, built
+    while switched to it) with `?lang=`. One root isn't enough: WPML puts the admin's
+    language in the REST URL as a directory (`/fr/wp-json/`), and that wins over
+    `?lang=`.
+  - A version's pickers show the original's posts by the titles saved in the block
+    (`includedPosts`), in the original's language, while the email shows their
+    translations.
 - **The plugin's own translations after a switch.** `groundhogg_reload_plugin_textdomain()`
   in `groundhogg.php` loads them again on `change_locale`, from the language pack in
   `WP_LANG_DIR/plugins`, the plugin's `languages/`, and the folder registered for the
@@ -189,7 +233,15 @@ variation:
     strings and left none out. The editor also offers the package's title, which is
     the email's title and isn't pulled. Sending to automatic translation from the
     dashboard needs a registered WPML site key; "Translate myself" opens the editor,
-    which may translate it automatically anyway.
+    which may translate it automatically anyway. WPML doesn't follow
+    `switch_to_locale()`: before `switch_lang()`, posts in a French version came from
+    the request's language. With it, a French version sent from a request in either
+    language listed the newest French post and its `/fr/` link, in the HTML and the
+    plain text, and so did its preview and block preview. Picked posts (the merge tag
+    and the block): the French version showed the linked French translation of a
+    picked English post and kept a picked post that has no translation, sent right
+    away and as a broadcast through the event queue. In the editor, with the admin in
+    the other language, each email's canvas and post picker were in its own language.
 - **The footer** is made again when the email is sent in one of the site's languages
   other than its default (`Block_Registry::footer()` on
   `groundhogg/email/block_render`, filter `groundhogg/email/footer/follows_locale`).

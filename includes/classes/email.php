@@ -1543,11 +1543,22 @@ class Email extends Base_Object_With_Meta {
 		is_sending( true );
 		the_email( $this );
 
-		// Build the email in its language or the contact's, so Groundhogg's own text in it (like the footer) is in it too.
-		// The event queue already switches for queued sends, this covers sending right away.
-		$locale   = $this->is_variation() ? Multilingual::sanitize_locale( $this->get_meta( Email_Variations::LOCALE_KEY ) ) : '';
-		$locale   = $locale ?: ( is_a_contact( $contact ) ? $contact->get_locale() : '' );
-		$switched = $locale && $locale !== get_locale() && switch_to_locale( $locale );
+		// Build a language version in its language, its posts and links included. Anything else is built in the
+		// contact's language, so Groundhogg's own text in it (like the footer) is in it too, with its posts and links in
+		// the site's default language, the email's own: the contact's language says nothing about what language the
+		// email's posts should be in, and the multilingual plugin's language would otherwise be whatever the request
+		// was in. The event queue already switches WordPress' locale to the contact's for queued sends, this covers
+		// sending right away.
+		$version_locale = $this->is_variation() ? Multilingual::sanitize_locale( $this->get_meta( Email_Variations::LOCALE_KEY ) ) : '';
+		$locale         = is_a_contact( $contact ) ? $contact->get_locale() : '';
+
+		if ( $version_locale ) {
+			$switched_lang = switch_lang( $version_locale );
+			$switched      = false;
+		} else {
+			$switched_lang = Multilingual::is_active() && Multilingual::switch_language( Multilingual::get_default_locale(), false );
+			$switched      = $locale && $locale !== get_locale() && switch_to_locale( $locale );
+		}
 
 		// Every way out of sending has to turn the flag back off. It gates things like minting auto-login
 		// keys, so it must not be left on by an early return (undeliverable, not ready...) or an exception.
@@ -1555,6 +1566,10 @@ class Email extends Base_Object_With_Meta {
 			return $this->send_to( $contact_id_or_email, $event );
 		} finally {
 			is_sending( false );
+
+			if ( $switched_lang ) {
+				restore_lang();
+			}
 
 			if ( $switched ) {
 				restore_previous_locale();

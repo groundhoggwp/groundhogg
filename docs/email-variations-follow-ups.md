@@ -14,6 +14,8 @@ Items marked **Decision** need Adrian's answer first.
 | 5 | Editor UI for filter audiences, order and test weights | medium | No |
 | 6 | Weglot | small | No, **Decision** |
 | 7 | Variations for global blocks | n/a | Not doing, **Decision** |
+| 8 | Switching language: Polylang and picked posts not run | small | No |
+| 9 | The emails list's "Variations:" line with many languages | small | No |
 
 ## 1. Verify what was never run
 
@@ -200,6 +202,29 @@ inside block rendering, a second place where "which version" is decided.
 Recommendation: don't build it. Add one sentence to the email authoring guide
 (`includes/abilities/guides/email.md`) saying to use a separate global block per
 language.
+
+## 8. Switching language: what wasn't run
+
+`switch_lang()` (see "Switching language" in `docs/email-variations.md`) was run on
+WPML 5.1 (WPML's sandbox): latest and picked posts, sending and the event queue,
+previews and pickers. Not run yet:
+
+- **Polylang.** Only read in Polylang 3.9's code (`PLL()->curlang` is what its admin,
+  front end and REST query filters read, `languages->get()` takes a locale, and its
+  language clause is added in `parse_query`). Run a French version with latest and
+  picked posts on groundhogg.dev, which has Polylang installed, sending right away
+  and from cron, and its editor's picker with the admin in the other language.
+- **WPML 5.4.** Read in its code: `switch_lang( null )` pops a stack of switches,
+  which the restore relies on. groundhogg-fresh has WPML 5.4.2 installed and linked
+  to the core checkout, but its setup wizard needs a site key before WPML loads its
+  query filters. Run a send and a restore there once there's a key.
+
+## 9. The emails list's "Variations:" line with many languages
+
+`admin/emails/emails-table.php` lists every version's title under the email. With
+more than two or three languages that's a long line. The same user suggested what
+WPML does for posts: a languages column, one flag or code per language, each a link
+to that version.
 
 ## Open questions for Adrian
 

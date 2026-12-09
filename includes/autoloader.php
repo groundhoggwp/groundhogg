@@ -36,6 +36,7 @@ class Autoloader {
 		'Backwards_Compatibility'           => 'includes/compat/backwards-compatibility.php',
 		'Plugin_Compatibility'              => 'includes/compat/plugin-compatibility.php',
 		'WPML_Email_Package'                => 'includes/compat/wpml-email-package.php',
+		'Multilingual_Content'              => 'includes/compat/multilingual-content.php',
 		// Contacts
 		'Activity_Handler'                  => 'includes/contacts/activity-handler.php',
 		'Contact_Query'                     => 'includes/contacts/contact-query.php',

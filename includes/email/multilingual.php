@@ -59,10 +59,223 @@ class Multilingual {
 		self::$site_languages = null;
 		self::$default_locale = null;
 
+		while ( self::restore_language() ) {
+			// back to where it started
+		}
+
 		if ( self::$page_locale ) {
 			self::$page_locale = '';
 			restore_previous_locale();
 		}
+	}
+
+	/**
+	 * The languages switched to with switch_language(), the last one current
+	 *
+	 * @var array[] each with the locale and whether WordPress' locale was switched for it
+	 */
+	protected static $switched = [];
+
+	/**
+	 * Switch to a language, for building something in it, like an email: WordPress' locale, so text from
+	 * translation files is in that language, and the multilingual plugin's language, so the posts queried and the
+	 * links made are in that language too. Undo it with restore_language(), every time it returns true.
+	 *
+	 * WPML and Polylang keep a language of their own, set from the request, that switch_to_locale() doesn't change.
+	 * Support for them is added on groundhogg/multilingual/switch_content, see Multilingual_Content.
+	 *
+	 * @param string $locale           a WordPress locale, like fr_FR
+	 * @param bool   $switch_wp_locale false to leave WordPress' locale as it is, like when a page already switched it
+	 *
+	 * @return bool whether it switched, false only when the locale isn't one
+	 */
+	public static function switch_language( $locale, bool $switch_wp_locale = true ): bool {
+
+		$locale = self::sanitize_locale( $locale );
+
+		if ( ! $locale ) {
+			return false;
+		}
+
+		// false when it's the locale already, or WordPress doesn't have the language installed. The multilingual
+		// plugin's language is switched anyway, the posts are there whether or not the translation files are.
+		$switched_wp = $switch_wp_locale && $locale !== get_locale() && switch_to_locale( $locale );
+
+		self::$switched[] = [
+			'locale'      => $locale,
+			'switched_wp' => $switched_wp,
+		];
+
+		/**
+		 * Switch the multilingual plugin's language for the content, like posts and links. Every switch is followed by
+		 * a groundhogg/multilingual/restore_content, so keep what was switched from on a stack.
+		 *
+		 * @param string $locale the WordPress locale switched to, which may not be one of the site's languages
+		 */
+		do_action( 'groundhogg/multilingual/switch_content', $locale );
+
+		return true;
+	}
+
+	/**
+	 * Go back to the language before the last switch_language()
+	 *
+	 * @return bool false when there was nothing to go back from
+	 */
+	public static function restore_language(): bool {
+
+		if ( empty( self::$switched ) ) {
+			return false;
+		}
+
+		$switched = array_pop( self::$switched );
+
+		/**
+		 * Switch the multilingual plugin back to the language it was in before the last groundhogg/multilingual/switch_content
+		 *
+		 * @param string $locale the WordPress locale that was switched to
+		 */
+		do_action( 'groundhogg/multilingual/restore_content', $switched['locale'] );
+
+		if ( $switched['switched_wp'] ) {
+			restore_previous_locale();
+		}
+
+		return true;
+	}
+
+	/**
+	 * The language switched to with switch_language()
+	 *
+	 * @return string a locale, or '' when it hasn't switched
+	 */
+	public static function get_switched_language(): string {
+		return empty( self::$switched ) ? '' : end( self::$switched )['locale'];
+	}
+
+	/**
+	 * Let a query of posts picked by hand list them whatever their language. Their IDs are already the translations
+	 * of the language switched to (see translate_ids()), so a post without a translation still shows rather than
+	 * being dropped by the multilingual plugin's language filter.
+	 *
+	 * Hooked on pre_get_posts, late, only around the plugin's own post queries.
+	 *
+	 * @param \WP_Query $query
+	 *
+	 * @return void
+	 */
+	public static function picked_posts_in_any_language( $query ) {
+
+		if ( ! $query instanceof \WP_Query || empty( $query->get( 'post__in' ) ) ) {
+			return;
+		}
+
+		/**
+		 * Let a query list posts in any language
+		 *
+		 * @param \WP_Query $query
+		 */
+		do_action( 'groundhogg/multilingual/query_any_language', $query );
+	}
+
+	/**
+	 * Posts or terms, like the ones picked in a posts block, as their translations in the language switched to.
+	 * One that isn't translated stays as it is. Nothing changes when it hasn't switched.
+	 *
+	 * @param int[]|string $ids  ids, or a comma separated list
+	 * @param string       $type a post type or a taxonomy
+	 *
+	 * @return int[]
+	 */
+	public static function translate_ids( $ids, string $type ): array {
+
+		$ids    = wp_parse_id_list( $ids );
+		$locale = self::get_switched_language();
+
+		if ( empty( $ids ) || ! $locale ) {
+			return $ids;
+		}
+
+		/**
+		 * Filters posts or terms as their translations in a language
+		 *
+		 * @param int[]  $ids
+		 * @param string $type   a post type or a taxonomy
+		 * @param string $locale the WordPress locale to translate them to
+		 */
+		$translated = apply_filters( 'groundhogg/multilingual/translate_ids', $ids, $type, $locale );
+
+		return is_array( $translated ) ? wp_parse_id_list( $translated ) : $ids;
+	}
+
+	/**
+	 * The multilingual plugin's slug for a language, which the REST API takes as ?lang= to list posts in it
+	 *
+	 * @param string $locale
+	 *
+	 * @return string '' when the plugin doesn't have the language, or there's no plugin
+	 */
+	public static function get_language_slug( $locale ): string {
+
+		$locale = self::sanitize_locale( $locale );
+
+		if ( ! $locale ) {
+			return '';
+		}
+
+		/**
+		 * Filters the multilingual plugin's slug for a language
+		 *
+		 * @param string $slug
+		 * @param string $locale
+		 */
+		return sanitize_key( (string) apply_filters( 'groundhogg/multilingual/language_slug', '', $locale ) );
+	}
+
+	/**
+	 * The multilingual plugin's slug for each of the site's languages, for the email editor
+	 *
+	 * @return string[] locale => slug
+	 */
+	public static function get_language_slugs(): array {
+
+		$slugs = [];
+
+		foreach ( self::get_site_locales() as $locale ) {
+			$slug = self::get_language_slug( $locale );
+
+			if ( $slug ) {
+				$slugs[ $locale ] = $slug;
+			}
+		}
+
+		return $slugs;
+	}
+
+	/**
+	 * The REST API's wp/v2 root in each of the site's languages, for the email editor's post and term pickers.
+	 *
+	 * WPML adds the language's directory (like /fr/) to the REST URL in the admin's language, and then lists that
+	 * language's posts whatever ?lang= says, so each language needs its own root.
+	 *
+	 * @return string[] locale => URL
+	 */
+	public static function get_language_rest_roots(): array {
+
+		$roots = [];
+
+		foreach ( self::get_site_locales() as $locale ) {
+
+			$switched = self::switch_language( $locale, false );
+
+			$roots[ $locale ] = rest_url( 'wp/v2' );
+
+			if ( $switched ) {
+				self::restore_language();
+			}
+		}
+
+		return $roots;
 	}
 
 	/**
@@ -81,6 +294,51 @@ class Multilingual {
 		}
 
 		self::switch_page_to( self::get_managed_page_locale() );
+
+		// A language version's posts and links are in its language, like when it was sent. Only for a version: the
+		// contact's language alone doesn't say what language an email's content is in.
+		$version_locale = self::get_managed_page_version_locale();
+
+		if ( $version_locale ) {
+			// for the rest of the page, so it's never restored
+			self::switch_language( $version_locale, false );
+		}
+	}
+
+	/**
+	 * The language of the email the current managed page shows, when it's a language version
+	 *
+	 * @return string a locale, or ''
+	 */
+	protected static function get_managed_page_version_locale(): string {
+
+		$contact = get_contactdata();
+
+		if ( ! is_a_contact( $contact ) ) {
+			return '';
+		}
+
+		$email = null;
+
+		switch ( get_query_var( 'subpage' ) ) {
+			case 'browser_view':
+				$event = new Event( absint( get_query_var( 'event_id' ) ), 'events', get_query_var( 'use_queued' ) ? 'queued_id' : 'ID' );
+
+				// someone else's email is refused by the page, and says nothing about this contact's language
+				if ( $event->exists() && absint( $event->get_contact_id() ) === $contact->get_id() && $event->get_email_id() ) {
+					$email = new Email( $event->get_email_id() );
+				}
+				break;
+			case 'emails':
+				$email = new Email( absint( get_query_var( 'email_id' ) ) );
+				break;
+		}
+
+		if ( ! $email || ! $email->exists() || ! $email->is_variation() ) {
+			return '';
+		}
+
+		return self::sanitize_locale( $email->get_meta( Email_Variations::LOCALE_KEY ) );
 	}
 
 	/**
@@ -95,31 +353,8 @@ class Multilingual {
 		$locale  = '';
 
 		if ( is_a_contact( $contact ) ) {
-
-			$email = null;
-
-			switch ( get_query_var( 'subpage' ) ) {
-				case 'browser_view':
-					$event = new Event( absint( get_query_var( 'event_id' ) ), 'events', get_query_var( 'use_queued' ) ? 'queued_id' : 'ID' );
-
-					// someone else's email is refused by the page, and says nothing about this contact's language
-					if ( $event->exists() && absint( $event->get_contact_id() ) === $contact->get_id() && $event->get_email_id() ) {
-						$email = new Email( $event->get_email_id() );
-					}
-					break;
-				case 'emails':
-					$email = new Email( absint( get_query_var( 'email_id' ) ) );
-					break;
-			}
-
 			// the email as it was sent, which may not be the language they have now
-			if ( $email && $email->exists() && $email->is_variation() ) {
-				$locale = self::sanitize_locale( $email->get_meta( Email_Variations::LOCALE_KEY ) );
-			}
-
-			if ( ! $locale ) {
-				$locale = self::sanitize_locale( $contact->get_locale() );
-			}
+			$locale = self::get_managed_page_version_locale() ?: self::sanitize_locale( $contact->get_locale() );
 		}
 
 		/**

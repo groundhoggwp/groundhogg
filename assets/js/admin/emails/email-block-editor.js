@@ -1288,6 +1288,21 @@
   const getEmailId = () => State.email.ID
   const getEmailData = () => State.email.data
   const getEmailMeta = () => State.email.meta
+
+  // The language of the open email's posts, so its block previews and post pickers are in it: a language version's,
+  // or the site's default for any other email. Empty when the site isn't multilingual.
+  const getContentLocale = () => ( parseInt(getEmailData()?.parent_id) && getEmailMeta()?.variation_locale ) || _BlockEditor.defaultLocale || ''
+
+  // Extra params for the REST API's post and term lists, so they list the ones in the version's language
+  const contentLanguageParams = () => {
+    const slug = ( _BlockEditor.languageSlugs || {} )[getContentLocale()]
+    return slug ? { lang: slug } : {}
+  }
+
+  // The REST API's wp/v2 root in the version's language. WPML puts the admin's language in the URL (like /fr/), which
+  // wins over ?lang=.
+  const contentRestRoot = () => ( _BlockEditor.languageRest || {} )[getContentLocale()] || Groundhogg.api.routes.wp.v2
+
   const getEmailWidth = () => getEmailMeta().width || 640
   const templateIs = template => getEmailMeta().template === template
   const getParentBlocks = () => {
@@ -2873,7 +2888,11 @@
      * @return {string}
      */
     const generateCacheKey = (block) => {
-      return base64_json_encode(extractFromBlock(block, Object.keys(block).filter(a => !ignoreForRefresh.includes(a))))
+      return base64_json_encode({
+        ...extractFromBlock(block, Object.keys(block).filter(a => !ignoreForRefresh.includes(a))),
+        // the same block shows other posts in a language version
+        __locale: getContentLocale(),
+      })
     }
 
     /**
@@ -2918,7 +2937,8 @@
         }
 
         let { content = '' } = await post(`${ EmailsStore.route }/block-preview/`, {
-          html: blockContent,
+          html  : blockContent,
+          locale: getContentLocale(),
         })
 
         // extract rendered content from within wrapper <td>.
@@ -11381,12 +11401,13 @@
             selected    : selectedCache,
             tags        : false,
             fetchOptions: async (search) => {
-              let terms = await get(`${ Groundhogg.api.routes.wp.v2 }/${ taxonomy.rest_base || tax }/`,
+              let terms = await get(`${ contentRestRoot() }/${ taxonomy.rest_base || tax }/`,
                 {
                   search,
                   per_page: 20,
                   orderby : 'count',
                   order   : 'desc',
+                  ...contentLanguageParams(),
                 })
               terms = terms.map(({
                 id,
@@ -11516,12 +11537,13 @@
             selected    : includedPosts,
             tags        : false,
             fetchOptions: async (search) => {
-              let posts = await get(`${ Groundhogg.api.routes.wp.v2 }/${ currentPostType.rest_base || post_type }`,
+              let posts = await get(`${ contentRestRoot() }/${ currentPostType.rest_base || post_type }`,
                 {
                   search,
                   per_page: 20,
                   orderby : search ? 'relevance' : 'modified',
                   order   : 'desc',
+                  ...contentLanguageParams(),
                 })
               posts = posts.map(({
                 id,
@@ -11553,12 +11575,13 @@
             selected    : excludedPosts,
             tags        : false,
             fetchOptions: async (search) => {
-              let posts = await get(`${ Groundhogg.api.routes.wp.v2 }/${ currentPostType.rest_base || post_type }`,
+              let posts = await get(`${ contentRestRoot() }/${ currentPostType.rest_base || post_type }`,
                 {
                   search,
                   per_page: 20,
                   orderby : 'relevance',
                   order   : 'desc',
+                  ...contentLanguageParams(),
                 })
               posts = posts.map(({
                 id,

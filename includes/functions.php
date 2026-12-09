@@ -7598,6 +7598,11 @@ function enqueue_email_block_editor_assets( $extra = [] ) {
 			'logo' => has_custom_logo() ? wp_get_attachment_image_src( get_theme_mod( 'custom_logo' ), 'full' ) : false,
 		],
 		'post_types'     => $post_types,
+		// the multilingual plugin's slug for each language, so post pickers and previews list the posts in the
+		// email's language: a language version's, or the site's default for any other email
+		'languageSlugs'  => Multilingual::get_language_slugs(),
+		'languageRest'   => Multilingual::is_active() ? Multilingual::get_language_rest_roots() : [],
+		'defaultLocale'  => Multilingual::is_active() ? Multilingual::get_default_locale() : '',
 		'senderProfiles' => get_sender_profiles(),
 		// whether there's an inbox to send replies to, for the setting of an email that does
 		'inboxActive'    => \Groundhogg\Classes\Inbox::is_active(),
@@ -9003,6 +9008,31 @@ function is_sending( $sending = null ) {
 	$_sending = $sending;
 
 	return $_sending;
+}
+
+/**
+ * Switch to a language, both WordPress' locale and the multilingual plugin's language, so text, posts and links are in
+ * it. Undo it with restore_lang() whenever it returns true.
+ *
+ * @see Multilingual::switch_language()
+ *
+ * @param string $locale a WordPress locale, like fr_FR
+ *
+ * @return bool
+ */
+function switch_lang( $locale ): bool {
+	return Multilingual::switch_language( $locale );
+}
+
+/**
+ * Go back to the language before the last switch_lang()
+ *
+ * @see Multilingual::restore_language()
+ *
+ * @return bool
+ */
+function restore_lang(): bool {
+	return Multilingual::restore_language();
 }
 
 /**
