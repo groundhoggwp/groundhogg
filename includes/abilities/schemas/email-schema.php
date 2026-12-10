@@ -126,7 +126,7 @@ class Email_Schema extends Schema {
 				],
 				'variations' => [
 					'type'        => 'array',
-					'description' => __( 'Only on an email with variations: the other versions of it, like the email in other languages, checked in this order. A contact gets the first ready one whose audience they\'re in, or this email if none.', 'groundhogg' ),
+					'description' => __( 'Only on an email with variations: its variations, like the email in other languages, checked in this order. A contact gets the first ready one whose audience they\'re in, or this email if none.', 'groundhogg' ),
 					'items'       => [
 						'type'       => 'object',
 						'properties' => array_merge( [
@@ -153,11 +153,11 @@ class Email_Schema extends Schema {
 			'kind'     => [
 				'type'        => 'string',
 				'enum'        => [ 'audience', 'test' ],
-				'description' => __( '"audience": for the contacts in its audience, like a language. "test": an A/B test version, which gets `weight` percent of the contacts no audience version is for.', 'groundhogg' ),
+				'description' => __( '"audience": for the contacts in its audience, like a language. "test": an A/B test variation, which gets `weight` percent of the contacts no audience variation is for.', 'groundhogg' ),
 			],
 			'weight'   => [
 				'type'        => 'integer',
-				'description' => __( 'For a test version: its share of the test, in percent.', 'groundhogg' ),
+				'description' => __( 'For a test variation: its share of the test, in percent.', 'groundhogg' ),
 			],
 			'audience' => [
 				'type'        => 'object',

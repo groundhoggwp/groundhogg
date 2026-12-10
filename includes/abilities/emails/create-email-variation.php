@@ -109,7 +109,7 @@ class Create_Email_Variation extends Ability {
 
 		return [
 			'label'       => __( 'Create Email Variation', 'groundhogg' ),
-			'description' => __( 'Add another version of an email: one for an audience, like the email in another language, that is sent instead of it to the contacts in that audience, or a test version for an A/B test, which gets a share of everyone else. Flows, broadcasts and notifications keep sending the original email, and each contact gets the first ready audience version they\'re in, otherwise their share of the test. By default it starts as a copy of the email with the same block ids: then change it with groundhogg/edit-email or groundhogg/set-email-strings (and its subject with groundhogg/update-email-template), passing the variation\'s id as email_id. It starts as a draft, which nobody is sent; make it "ready" with groundhogg/update-email-template once it\'s done. See groundhogg/get-authoring-guide topic "email", section "Variations".', 'groundhogg' ),
+			'description' => __( 'Add a variation of an email: one for an audience, like the email in another language, that is sent instead of it to the contacts in that audience, or a test variation for an A/B test, which gets a share of everyone else. Flows, broadcasts and notifications keep sending the original email, and each contact gets the first ready audience variation they\'re in, otherwise their share of the test. By default it starts as a copy of the email with the same block ids: then change it with groundhogg/edit-email or groundhogg/set-email-strings (and its subject with groundhogg/update-email-template), passing the variation\'s id as email_id. It starts as a draft, which nobody is sent; make it "ready" with groundhogg/update-email-template once it\'s done. See groundhogg/get-authoring-guide topic "email", section "Variations".', 'groundhogg' ),
 
 			'input_schema' => [
 				'type'                 => 'object',
@@ -125,14 +125,14 @@ class Create_Email_Variation extends Ability {
 						'type'        => 'string',
 						'enum'        => [ 'audience', 'test' ],
 						'default'     => 'audience',
-						'description' => __( '"audience": for the contacts in `audience`, which is required. "test": an A/B test version, which gets `weight` percent of the contacts no audience version is for; the email keeps the rest.', 'groundhogg' ),
+						'description' => __( '"audience": for the contacts in `audience`, which is required. "test": an A/B test variation, which gets `weight` percent of the contacts no audience variation is for; the email keeps the rest.', 'groundhogg' ),
 					],
 					'audience' => self::audience_input_schema(),
 					'weight'   => [
 						'type'        => 'integer',
 						'minimum'     => 1,
 						'maximum'     => 99,
-						'description' => __( 'For a test version: its share of the test, in percent. Leave it out to split the test evenly between the email and its test versions.', 'groundhogg' ),
+						'description' => __( 'For a test variation: its share of the test, in percent. Leave it out to split the test evenly between the email and its test variations.', 'groundhogg' ),
 					],
 					'title'    => [
 						'type'        => 'string',
@@ -189,7 +189,7 @@ class Create_Email_Variation extends Ability {
 		if ( $is_test ) {
 
 			if ( ! empty( $input['audience'] ) ) {
-				return new WP_Error( 'groundhogg_test_has_no_audience', __( 'A test version has no audience, it gets a share of the contacts the email is for. Give it a `weight`, or leave that out for an even split.', 'groundhogg' ) );
+				return new WP_Error( 'groundhogg_test_has_no_audience', __( 'A test variation has no audience, it gets a share of the contacts the email is for. Give it a `weight`, or leave that out for an even split.', 'groundhogg' ) );
 			}
 
 			if ( isset( $input['weight'] ) ) {

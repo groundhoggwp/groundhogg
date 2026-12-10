@@ -3293,3 +3293,138 @@ body.groundhogg-admin-page[class*="gh-theme-"] #troubleshooter {
     color: #1d2327;
   }
 }
+
+// The emails list's versions column: a code for each of the site's languages, linked to the email's version in it,
+// and a letter for each version in the email's A/B test
+table.wp-list-table.emails {
+  // the email column takes what's left
+  th.column-versions {
+    width: 170px;
+  }
+
+  th.column-campaigns {
+    width: 15%;
+  }
+
+  // two short lines, like "2 flows" and "3 broadcasts"
+  th.column-used_in {
+    width: 110px;
+  }
+
+  th.column-last_updated {
+    width: 190px;
+  }
+
+  // the subject and sender under the title, and the author under the date
+  .gh-email-meta {
+    color: var(--gh-dark-50);
+    font-size: 12px;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+  }
+}
+
+// a line for each kind of version, languages, the A/B test and audiences, led by an icon that names it on hover
+.gh-email-version-line {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+
+  & + & {
+    margin-top: 6px;
+  }
+
+  .gh-email-version-kind {
+    flex: none;
+    display: flex;
+    align-items: center;
+    height: 22px;
+    color: var(--gh-dark-50);
+    cursor: default;
+
+    .dashicons {
+      width: 16px;
+      height: 16px;
+      font-size: 16px;
+    }
+  }
+
+  // the audience versions' titles, on the icon's line
+  .gh-email-audiences {
+    line-height: 22px;
+  }
+}
+
+.gh-email-versions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+
+  .gh-email-version {
+    display: inline-block;
+    min-width: 22px;
+    padding: 1px 6px;
+    border-radius: var(--gh-border-radius);
+    background: var(--gh-primary-10);
+    color: var(--gh-primary);
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 20px;
+    text-align: center;
+    text-decoration: none;
+
+    &:is(a):hover,
+    &:is(a):focus {
+      background: var(--gh-primary);
+      color: #fff;
+    }
+
+    // a version that isn't ready to send yet
+    &.is-draft {
+      background: transparent;
+      box-shadow: inset 0 0 0 1px var(--gh-primary);
+    }
+
+    // the version that won the A/B test
+    &.is-winner {
+      background: var(--gh-action-green);
+      color: var(--gh-dark);
+    }
+
+    // no version in this language, the email goes out as it is, or a version that lost the A/B test
+    &.is-muted {
+      background: transparent;
+      box-shadow: inset 0 0 0 1px var(--gh-dark-15);
+      color: var(--gh-dark-50);
+      font-weight: 400;
+    }
+  }
+}
+
+// The emails list's used in column, which opens a panel with where the email is sent from
+table.wp-list-table.emails .gh-email-used-in {
+  text-align: left;
+}
+
+.gh-modal.sidebar.gh-used-in-sidebar {
+  .gh-used-in-section {
+    margin-bottom: 20px;
+
+    h4 {
+      margin: 0 0 8px;
+    }
+
+    ul {
+      margin: 4px 0 0 18px;
+      list-style: disc;
+    }
+
+    li {
+      margin-bottom: 4px;
+    }
+  }
+
+  .gh-used-in-flow {
+    margin-bottom: 12px;
+  }
+}

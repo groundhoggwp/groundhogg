@@ -1261,8 +1261,8 @@ class Broadcast extends Base_Object_With_Meta implements Event_Process {
 
 			// a variation goes out through its email, to the contacts it's for, never to a whole list on its own
 			if ( $email->is_variation() ) {
-				/* translators: %d: the ID of the email the variation belongs to */
-				throw new SchedulingException( esc_html( sprintf( __( 'This email is a variation of email #%d. Broadcast that email instead, and each contact gets the version for them.', 'groundhogg' ), absint( $email->get_parent_id() ) ) ) );
+				/* translators: %d: the ID of the email the version belongs to */
+				throw new SchedulingException( esc_html( sprintf( __( 'This email is a version of email #%d. Broadcast that email instead, and each contact gets the version for them.', 'groundhogg' ), absint( $email->get_parent_id() ) ) ) );
 			}
 		}
 

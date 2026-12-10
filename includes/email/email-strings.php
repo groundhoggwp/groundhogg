@@ -1135,7 +1135,7 @@ class Email_Strings {
 		$parent = $variation->get_parent();
 
 		if ( ! $parent || ! $parent->exists() ) {
-			return new WP_Error( 'not_a_variation', __( 'This email is not a variation.', 'groundhogg' ) );
+			return new WP_Error( 'not_a_variation', __( 'This email isn\'t a version of another email.', 'groundhogg' ) );
 		}
 
 		$strings = self::get( $variation );

@@ -123,14 +123,14 @@ class Send_Email_Broadcast extends Ability {
 					'ab_test' => [
 						'type'                 => 'object',
 						'additionalProperties' => false,
-						'description'          => __( 'Test the email\'s versions on a random sample of the audience first, then send the one that did best to everyone else. The email needs ready test versions, see groundhogg/create-email-variation with kind "test". This call sends to the sample, with the batching and local time given; wait_hours after the last of it goes out, the winner is declared and the email is broadcast to the rest, who all get it, batched the same way. groundhogg/get-email-variation-report shows how it\'s going. Always a fixed segment.', 'groundhogg' ),
+						'description'          => __( 'Test the email and its test variations on a random sample of the audience first, then send the one that did best to everyone else. The email needs ready test variations, see groundhogg/create-email-variation with kind "test". This call sends to the sample, with the batching and local time given; wait_hours after the last of it goes out, the winner is declared and the email is broadcast to the rest, who all get it, batched the same way. groundhogg/get-email-variation-report shows how it\'s going. Always a fixed segment.', 'groundhogg' ),
 						'properties'           => [
 							'sample_percent' => [
 								'type'        => 'integer',
 								'minimum'     => 5,
 								'maximum'     => 50,
 								'default'     => 20,
-								'description' => __( 'How much of the audience the test is sent to, in percent, split between the versions by their weights.', 'groundhogg' ),
+								'description' => __( 'How much of the audience the test is sent to, in percent, split between the email and its test variations by their weights.', 'groundhogg' ),
 							],
 							'wait_hours'     => [
 								'type'        => 'integer',

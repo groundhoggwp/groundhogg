@@ -5259,7 +5259,7 @@
             // translators: 1: how many strings were translated, 2: how many are left
             ? sprintf(__('Translated %1$d. %2$d left, translate again to do the rest.', 'groundhogg'), translated, left_to_translate)
             // translators: %d: how many strings were translated
-            : sprintf(__('Translated %d. Open the variation to check it, then make it ready.', 'groundhogg'), translated),
+            : sprintf(__('Translated %d. Open the version to check it, then make it ready.', 'groundhogg'), translated),
         })
 
         fetchVariations().then(morph)
@@ -5405,7 +5405,7 @@
 
     return ControlGroup({
         id  : 'variations',
-        name: __('Variations', 'groundhogg'),
+        name: __('Versions', 'groundhogg'),
       },
       [
         Div({

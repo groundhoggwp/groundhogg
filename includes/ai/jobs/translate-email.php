@@ -38,7 +38,7 @@ class Translate_Email extends Job {
 	}
 
 	public function get_description(): string {
-		return __( 'The Translate button of an email\'s variations in the email editor.', 'groundhogg' );
+		return __( 'The Translate button of an email\'s versions in the email editor.', 'groundhogg' );
 	}
 
 	public function get_capability(): string {
@@ -57,7 +57,7 @@ class Translate_Email extends Job {
 		$variation = new Email( absint( $input['email_id'] ?? 0 ) );
 
 		if ( ! $variation->exists() || ! $variation->is_variation() ) {
-			return new WP_Error( 'ai_not_a_variation', __( 'Only a variation of an email can be translated.', 'groundhogg' ) );
+			return new WP_Error( 'ai_not_a_variation', __( 'Only a version of an email can be translated.', 'groundhogg' ) );
 		}
 
 		if ( ! current_user_can( 'edit_email', $variation ) ) {
@@ -69,7 +69,7 @@ class Translate_Email extends Job {
 		if ( $locked_by ) {
 			return new WP_Error( 'ai_email_locked', sprintf(
 				/* translators: %s: the name of the user editing the email */
-				__( '%s is editing this variation, so it can\'t be translated until they\'re done.', 'groundhogg' ),
+				__( '%s is editing this version, so it can\'t be translated until they\'re done.', 'groundhogg' ),
 				get_userdata( $locked_by )->display_name
 			), [ 'status' => 409 ] );
 		}
@@ -77,7 +77,7 @@ class Translate_Email extends Job {
 		$locale = Multilingual::sanitize_locale( $variation->get_meta( Email_Variations::LOCALE_KEY ) );
 
 		if ( ! $locale ) {
-			return new WP_Error( 'ai_no_language', __( 'Say which language the variation is in first.', 'groundhogg' ) );
+			return new WP_Error( 'ai_no_language', __( 'Say which language the version is in first.', 'groundhogg' ) );
 		}
 
 		$compared = Email_Strings::compare( $variation );
@@ -109,7 +109,7 @@ class Translate_Email extends Job {
 		}
 
 		if ( empty( $strings ) ) {
-			return new WP_Error( 'ai_nothing_to_translate', __( 'Everything in this variation is translated already.', 'groundhogg' ) );
+			return new WP_Error( 'ai_nothing_to_translate', __( 'Everything in this version is translated already.', 'groundhogg' ) );
 		}
 
 		return [

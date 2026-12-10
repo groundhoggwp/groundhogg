@@ -1170,7 +1170,7 @@ class Emails_Api extends Base_Object_Api {
 			$locale = Multilingual::sanitize_locale( $request->get_param( 'locale' ) );
 
 			if ( ! $locale ) {
-				return self::ERROR_400( 'invalid_locale', __( 'Pick a language for the variation.', 'groundhogg' ) );
+				return self::ERROR_400( 'invalid_locale', __( 'Pick a language for the version.', 'groundhogg' ) );
 			}
 
 			$variation = Email_Variations::create( $email, [

@@ -148,7 +148,7 @@ class Send_Email_Template extends Ability {
 		if ( $email->is_variation() ) {
 			return new WP_Error( 'groundhogg_is_variation', sprintf(
 				/* translators: %d: the ID of the email the variation belongs to */
-				__( 'That email is a variation. Send the email it\'s a variation of instead, email_id %d, and each contact gets the version for them.', 'groundhogg' ),
+				__( 'That email is a variation. Send the email it\'s a variation of instead, email_id %d, and each contact gets the variation for them.', 'groundhogg' ),
 				$email->get_parent_id()
 			) );
 		}

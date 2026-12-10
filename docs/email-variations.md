@@ -5,6 +5,14 @@ contacts: the email in another language, a version for a segment, or a test
 version in an A/B test. Flows, broadcasts and notifications keep referencing the
 original email, and each contact gets the version for them when it's sent.
 
+**Naming.** People see **version** everywhere in the admin: the Versions panel
+and column, "test version", "the French version", notices and errors from the
+editor's REST calls. **Variation** is the word for the code (`Email_Variations`,
+`variation_*` meta, `/variations` routes) and the abilities, whose names
+(`create-email-variation`) can't change, so their labels, descriptions and errors
+say variation too. The authoring guide tells agents to say version to people.
+Don't mix the two on either side.
+
 What is still open or unverified is in `docs/email-variations-follow-ups.md`.
 
 ## Where the code is
@@ -339,7 +347,7 @@ REST:
 
 ## The editor
 
-A "Variations" panel in Email Settings, hidden on templates and global blocks:
+A "Versions" panel in Email Settings, hidden on templates and global blocks:
 
 - Each variation with its status, audience, strings left to translate, a Translate
   button (when the site's AI can translate), and how many blocks are left to check
@@ -351,6 +359,38 @@ A "Variations" panel in Email Settings, hidden on templates and global blocks:
   "Pick as winner" and "Start over".
 - On a variation it links back to the email. Each version opens in its own editor
   rather than as tabs, which would mean the editor holding several emails at once.
+
+Variations aren't rows of their own in the emails list (`admin/emails/emails-table.php`).
+The list's columns are Email (the title, with the subject and sender under it),
+Versions, Campaigns, Used in and Updated (with the author under it). Used in counts
+the flows with a committed send email step for it and its broadcasts that aren't
+cancelled; clicking it opens a MakeEl `Sidebar` (`assets/js/admin/emails/emails-list.js`)
+with a link to each step and the newest 20 broadcasts. Versions is
+there when the site is in more than one language or some email has variations, and
+left out of the template and global block views. It holds:
+
+Each kind of version is a line led by a dashicon, `version_line()`: translation for
+languages, randomize for the A/B test, groups for audiences. The icon names its kind
+in a tooltip and in screen-reader text.
+
+- Languages: one code per language other than the default, like FR, for each of the site's
+  languages and each of the email's language versions, so a site with no
+  multilingual plugin still shows its language versions. The code is the
+  multilingual plugin's slug, or the locale's language (FR-CA when two languages in
+  the row share a language). A filled code links to that version, an outlined one
+  is a draft, and a grey one means the site has the language but there's no
+  version yet.
+- A/B test: a letter per version, A for the email,
+  then B, C… for its test versions in the order they were added (like their default
+  titles, but going by position, so a renamed or deleted version can make them
+  differ). Once there's a winner it's green and the rest are greyed out. B and on
+  link to their versions.
+- Audiences: the versions for filter audiences, and any for the default language,
+  by title.
+
+A `.gh-tooltip` on hover names each code's language, or gives a letter's title and
+share of the test, or which one won; the `aria-label` says the same. When an add-on
+takes the Versions column out, the same lines go under the title.
 
 ## Decisions
 

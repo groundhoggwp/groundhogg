@@ -28,7 +28,7 @@ class Declare_Email_Winner extends Ability {
 
 		return [
 			'label'       => __( 'Declare Email Winner', 'groundhogg' ),
-			'description' => __( 'End an email\'s A/B test: from now on everyone in the test gets the winner, the email itself or one of its test versions. Check groundhogg/get-email-variation-report first, and only declare a winner it suggests unless the person you\'re working for picks one. winner_id 0 starts the test over, counting from now.', 'groundhogg' ),
+			'description' => __( 'End an email\'s A/B test: from now on everyone in the test gets the winner, the email itself or one of its test variations. Check groundhogg/get-email-variation-report first, and only declare a winner it suggests unless the person you\'re working for picks one. winner_id 0 starts the test over, counting from now.', 'groundhogg' ),
 
 			'input_schema' => [
 				'type'                 => 'object',
@@ -38,12 +38,12 @@ class Declare_Email_Winner extends Ability {
 					'email_id'  => [
 						'type'        => 'integer',
 						'minimum'     => 1,
-						'description' => __( 'The email with the test, not one of its versions.', 'groundhogg' ),
+						'description' => __( 'The email with the test, not one of its variations.', 'groundhogg' ),
 					],
 					'winner_id' => [
 						'type'        => 'integer',
 						'minimum'     => 0,
-						'description' => __( 'The winning version\'s email ID: the email\'s own ID, or a ready test version\'s. 0 starts the test over.', 'groundhogg' ),
+						'description' => __( 'The winner\'s email ID: the email\'s own ID, or a ready test variation\'s. 0 starts the test over.', 'groundhogg' ),
 					],
 				],
 			],

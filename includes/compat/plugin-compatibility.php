@@ -14,6 +14,7 @@ class Plugin_Compatibility {
 		// Material WP
 		add_action( 'admin_enqueue_scripts', [ $this, 'remove_styles_and_scripts_from_editors' ], 999 );
 		add_action( 'admin_enqueue_scripts', [ $this, 'maybe_dequeue_lifterlms' ], 999 );
+		add_action( 'admin_enqueue_scripts', [ $this, 'maybe_dequeue_wpsubscription' ], 999 );
 
 		// MailHawk
 		add_action( 'mailhawk/bounced', [ $this, 'mailhawk_bounced' ], 10, 2 );
@@ -253,6 +254,32 @@ class Plugin_Compatibility {
 		}
 
 		wp_dequeue_style( 'llms-admin-styles' );
+	}
+
+	/**
+	 * Dequeue WPSubscription's admin css on all groundhogg admin pages. It's loaded on every admin page and styles
+	 * every .tablenav, which moves the pagination of our list tables to the middle.
+	 *
+	 * @return void
+	 */
+	public function maybe_dequeue_wpsubscription() {
+
+		if ( ! is_admin_groundhogg_page() ) {
+			return;
+		}
+
+		// admin.css is enqueued under the first two handles
+		$handles = [
+			'wp-subscription-admin',
+			'subscrpt_admin_css',
+			'subscrpt_status_css',
+			'subscrpt-onboarding-wizard',
+			'wp-subscription-gateway-settings',
+		];
+
+		foreach ( $handles as $handle ) {
+			wp_dequeue_style( $handle );
+		}
 	}
 
 	public function remove_styles_and_scripts_from_editors() {

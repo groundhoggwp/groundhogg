@@ -560,7 +560,7 @@ class Email_Variations {
 	public static function create( Email $email, array $args ) {
 
 		if ( ! self::supported() ) {
-			return new \WP_Error( 'variations_not_supported', __( 'Run the pending database updates before adding variations.', 'groundhogg' ) );
+			return new \WP_Error( 'variations_not_supported', __( 'Run the pending database updates before adding versions.', 'groundhogg' ) );
 		}
 
 		if ( ! $email->exists() ) {
@@ -568,18 +568,18 @@ class Email_Variations {
 		}
 
 		if ( $email->is_variation() ) {
-			return new \WP_Error( 'is_variation', __( 'A variation can\'t have variations of its own. Add it to the email it\'s a variation of.', 'groundhogg' ) );
+			return new \WP_Error( 'is_variation', __( 'A version can\'t have versions of its own. Add it to the email it\'s a version of.', 'groundhogg' ) );
 		}
 
 		if ( $email->is_template() || $email->get_message_type() === 'global_block' ) {
-			return new \WP_Error( 'not_sendable', __( 'Templates and global blocks can\'t have variations.', 'groundhogg' ) );
+			return new \WP_Error( 'not_sendable', __( 'Templates and global blocks can\'t have versions.', 'groundhogg' ) );
 		}
 
 		$is_test  = ( $args['kind'] ?? 'audience' ) === 'test';
 		$audience = self::sanitize_audience( $is_test ? [] : ( $args['audience'] ?? [] ) );
 
 		if ( ! $is_test && self::audience_is_empty( $audience ) ) {
-			return new \WP_Error( 'no_audience', __( 'Say who gets the variation: languages, filters or both.', 'groundhogg' ) );
+			return new \WP_Error( 'no_audience', __( 'Say who gets the version: languages, filters or both.', 'groundhogg' ) );
 		}
 
 		$locale = Multilingual::sanitize_locale( $args['locale'] ?? '' );
@@ -640,7 +640,7 @@ class Email_Variations {
 		}
 
 		if ( ! $variation->exists() ) {
-			return new \WP_Error( 'not_created', __( 'The variation could not be created.', 'groundhogg' ) );
+			return new \WP_Error( 'not_created', __( 'The version could not be created.', 'groundhogg' ) );
 		}
 
 		self::flush();
@@ -738,7 +738,7 @@ class Email_Variations {
 	public static function update( Email $variation, array $args ) {
 
 		if ( ! $variation->is_variation() ) {
-			return new \WP_Error( 'not_a_variation', __( 'This email is not a variation.', 'groundhogg' ) );
+			return new \WP_Error( 'not_a_variation', __( 'This email isn\'t a version of another email.', 'groundhogg' ) );
 		}
 
 		$variation = self::fresh( $variation );
@@ -776,7 +776,7 @@ class Email_Variations {
 			$audience = self::sanitize_audience( $args['audience'] );
 
 			if ( self::audience_is_empty( $audience ) ) {
-				return new \WP_Error( 'no_audience', __( 'Say who gets the variation: languages, filters or both.', 'groundhogg' ) );
+				return new \WP_Error( 'no_audience', __( 'Say who gets the version: languages, filters or both.', 'groundhogg' ) );
 			}
 
 			$variation->update_meta( self::AUDIENCE_KEY, $audience );

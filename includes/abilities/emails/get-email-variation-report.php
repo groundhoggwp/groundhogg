@@ -34,7 +34,7 @@ class Get_Email_Variation_Report extends Ability {
 
 		return [
 			'label'       => __( 'Get Email Variation Report', 'groundhogg' ),
-			'description' => __( 'How an email and each of its versions did: sent, opened, clicked and unsubscribed, from when its A/B test started. For a test, which version is ahead on clicks (or opens), how confident that is, and the suggested winner once it\'s 95% sure. Declare the winner with groundhogg/declare-email-winner. Opens are less reliable than clicks, since some email apps open every email to protect privacy.', 'groundhogg' ),
+			'description' => __( 'How an email and each of its variations did: sent, opened, clicked and unsubscribed, from when its A/B test started. For a test, which one is ahead on clicks (or opens), how confident that is, and the suggested winner once it\'s 95% sure. Declare the winner with groundhogg/declare-email-winner. Opens are less reliable than clicks, since some email apps open every email to protect privacy.', 'groundhogg' ),
 
 			'input_schema' => [
 				'type'                 => 'object',
@@ -44,7 +44,7 @@ class Get_Email_Variation_Report extends Ability {
 					'email_id'     => [
 						'type'        => 'integer',
 						'minimum'     => 1,
-						'description' => __( 'The email with the versions, not one of them.', 'groundhogg' ),
+						'description' => __( 'The email with the variations, not one of them.', 'groundhogg' ),
 					],
 					'metric'       => [
 						'type'    => 'string',
@@ -77,7 +77,7 @@ class Get_Email_Variation_Report extends Ability {
 					],
 					'leader'           => [
 						'type'        => 'integer',
-						'description' => __( 'The email ID of the version ahead in the test.', 'groundhogg' ),
+						'description' => __( 'The email ID of the one ahead in the test: the email or a test variation.', 'groundhogg' ),
 					],
 					'confidence'       => [
 						'type'        => 'number',
@@ -101,12 +101,12 @@ class Get_Email_Variation_Report extends Ability {
 								'kind'         => [
 									'type'        => 'string',
 									'enum'        => [ 'email', 'test', 'audience' ],
-									'description' => __( '"email": the email itself, which is version A of a test. "test": a test version. "audience": a version for an audience, like a language, which isn\'t in the test.', 'groundhogg' ),
+									'description' => __( '"email": the email itself, which is A in a test. "test": a test variation. "audience": a variation for an audience, like a language, which isn\'t in the test.', 'groundhogg' ),
 								],
 								'status'       => [ 'type' => 'string' ],
 								'weight'       => [
 									'type'        => 'integer',
-									'description' => __( 'Its share of the test, in percent, as it\'s set. A draft test version gets none until it\'s ready, and the email gets its share meanwhile.', 'groundhogg' ),
+									'description' => __( 'Its share of the test, in percent, as it\'s set. A draft test variation gets none until it\'s ready, and the email gets its share meanwhile.', 'groundhogg' ),
 								],
 								'sent'         => $count,
 								'opened'       => $count,

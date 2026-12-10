@@ -149,6 +149,7 @@ class Emails_Page extends Admin_Page {
 			] );
 
 			wp_enqueue_script( 'groundhogg-admin-filter-emails' );
+			wp_enqueue_script( 'groundhogg-admin-emails-list' );
 		}
 
 		remove_editor_styles();

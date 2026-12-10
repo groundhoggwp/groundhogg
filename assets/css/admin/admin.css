@@ -2718,4 +2718,106 @@ body.groundhogg-admin-page[class*=gh-theme-] #troubleshooter .build-with-ai-icon
   color: #1d2327;
 }
 
+table.wp-list-table.emails th.column-versions {
+  width: 170px;
+}
+table.wp-list-table.emails th.column-campaigns {
+  width: 15%;
+}
+table.wp-list-table.emails th.column-used_in {
+  width: 110px;
+}
+table.wp-list-table.emails th.column-last_updated {
+  width: 190px;
+}
+table.wp-list-table.emails .gh-email-meta {
+  color: var(--gh-dark-50);
+  font-size: 12px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.gh-email-version-line {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+}
+.gh-email-version-line + .gh-email-version-line {
+  margin-top: 6px;
+}
+.gh-email-version-line .gh-email-version-kind {
+  flex: none;
+  display: flex;
+  align-items: center;
+  height: 22px;
+  color: var(--gh-dark-50);
+  cursor: default;
+}
+.gh-email-version-line .gh-email-version-kind .dashicons {
+  width: 16px;
+  height: 16px;
+  font-size: 16px;
+}
+.gh-email-version-line .gh-email-audiences {
+  line-height: 22px;
+}
+
+.gh-email-versions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.gh-email-versions .gh-email-version {
+  display: inline-block;
+  min-width: 22px;
+  padding: 1px 6px;
+  border-radius: var(--gh-border-radius);
+  background: var(--gh-primary-10);
+  color: var(--gh-primary);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 20px;
+  text-align: center;
+  text-decoration: none;
+}
+.gh-email-versions .gh-email-version:is(a):hover, .gh-email-versions .gh-email-version:is(a):focus {
+  background: var(--gh-primary);
+  color: #fff;
+}
+.gh-email-versions .gh-email-version.is-draft {
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--gh-primary);
+}
+.gh-email-versions .gh-email-version.is-winner {
+  background: var(--gh-action-green);
+  color: var(--gh-dark);
+}
+.gh-email-versions .gh-email-version.is-muted {
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--gh-dark-15);
+  color: var(--gh-dark-50);
+  font-weight: 400;
+}
+
+table.wp-list-table.emails .gh-email-used-in {
+  text-align: left;
+}
+
+.gh-modal.sidebar.gh-used-in-sidebar .gh-used-in-section {
+  margin-bottom: 20px;
+}
+.gh-modal.sidebar.gh-used-in-sidebar .gh-used-in-section h4 {
+  margin: 0 0 8px;
+}
+.gh-modal.sidebar.gh-used-in-sidebar .gh-used-in-section ul {
+  margin: 4px 0 0 18px;
+  list-style: disc;
+}
+.gh-modal.sidebar.gh-used-in-sidebar .gh-used-in-section li {
+  margin-bottom: 4px;
+}
+.gh-modal.sidebar.gh-used-in-sidebar .gh-used-in-flow {
+  margin-bottom: 12px;
+}
+
 /*# sourceMappingURL=admin.css.map */
