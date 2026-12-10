@@ -749,7 +749,7 @@ class Events_Page extends Tabbed_Admin_Page {
 
 			<?php $this->table_filters_input(); ?>
 
-            <div style="float: right" class="gh-input-group">
+            <div style="float: right" class="gh-input-group space-below-10">
                 <input type="search" id="gh-post-search-input" name="s"
                        value="<?php echo esc_attr( get_request_var( 's' ) ); ?>">
 				<?php
