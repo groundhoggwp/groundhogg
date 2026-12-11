@@ -177,7 +177,7 @@ abstract class Base_Object_Api extends Base_Api {
 	 *
 	 * @return bool
 	 */
-	protected function current_user_can_read( Base_Object_With_Meta|Base_Object $object ) {
+	protected function current_user_can_read( Base_Object $object ) {
 		return current_user_can( sprintf( 'view_%s', $this->get_object_type() ), $object );
 	}
 
@@ -188,7 +188,7 @@ abstract class Base_Object_Api extends Base_Api {
 	 *
 	 * @return bool
 	 */
-	protected function current_user_can_update( Base_Object_With_Meta|Base_Object $object ) {
+	protected function current_user_can_update( Base_Object $object ) {
 		return current_user_can( sprintf( 'edit_%s', $this->get_object_type() ), $object );
 	}
 
@@ -199,7 +199,7 @@ abstract class Base_Object_Api extends Base_Api {
 	 *
 	 * @return bool
 	 */
-	protected function current_user_can_delete( Base_Object_With_Meta|Base_Object $object ) {
+	protected function current_user_can_delete( Base_Object $object ) {
 		return current_user_can( sprintf( 'delete_%s', $this->get_object_type() ), $object );
 	}
 
