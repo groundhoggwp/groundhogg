@@ -97,6 +97,29 @@ trait Has_Custom_Field_Validation {
 	}
 
 	/**
+	 * An error if the name is one of the contact's own fields (user_id, email...), see Properties::reserved_names().
+	 *
+	 * @param string $name
+	 *
+	 * @return \WP_Error|null
+	 */
+	protected static function reserved_field_name_error( string $name ) {
+
+		if ( ! in_array( $name, Properties::reserved_names(), true ) ) {
+			return null;
+		}
+
+		return new \WP_Error(
+			'groundhogg_field_name_reserved',
+			sprintf(
+				/* translators: %s: an internal field name */
+				__( 'The internal name "%s" is a built-in contact field. Choose another name.', 'groundhogg' ),
+				$name
+			)
+		);
+	}
+
+	/**
 	 * Resolve a `tab` input (an existing tab's id or name) to that tab, or create a
 	 * new one and append it to $all['tabs']. The built-in General tab
 	 * (Property_Field_Schema::GENERAL_TAB_ID) is always valid even though it's never

@@ -256,13 +256,13 @@ class Contact extends Base_Object_With_Meta {
 			return $carry;
 		}, [] );
 
-		$this->user              = get_userdata( $this->get_user_id() );
-		$this->owner             = get_userdata( $this->get_owner_id() );
-
 		$this->ID           = absint( $this->ID );
 		$this->user_id      = absint( $this->user_id );
 		$this->owner_id     = absint( $this->owner_id );
 		$this->optin_status = absint( $this->optin_status );
+
+		$this->user  = get_userdata( $this->get_user_id() );
+		$this->owner = get_userdata( $this->get_owner_id() );
 	}
 
 	/**
@@ -383,7 +383,8 @@ class Contact extends Base_Object_With_Meta {
 	 * @return int
 	 */
 	public function get_user_id() {
-		return absint( $this->user_id );
+		// The column only: the linked user decides whose account an auto-login link signs in as
+		return absint( $this->data['user_id'] ?? 0 );
 	}
 
 	/**
@@ -392,7 +393,19 @@ class Contact extends Base_Object_With_Meta {
 	 * @return int
 	 */
 	public function get_owner_id() {
-		return absint( $this->owner_id );
+		return absint( $this->data['owner_id'] ?? 0 );
+	}
+
+	/**
+	 * Column names (user_id, owner_id, email...) can't be stored as contact meta,
+	 * so a meta row can never stand in for the column.
+	 *
+	 * @param mixed $key
+	 *
+	 * @return bool
+	 */
+	public function is_reserved_meta_key( $key ) {
+		return $this->is_column_name( $key );
 	}
 
 	/**

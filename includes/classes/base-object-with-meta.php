@@ -67,8 +67,9 @@ abstract class Base_Object_With_Meta extends Base_Object {
 
 		$maybe = $this->get_property_or_data( $name, $found );
 
-		// Check meta data
-		if ( ! $maybe && is_array( $this->meta ) && key_exists( $name, $this->meta ) ) {
+		// Fall back to meta only for names that aren't a property or a column. An empty column (user_id = 0)
+		// must stay empty, or a meta row by the same name would stand in for it.
+		if ( ! $found && is_array( $this->meta ) && key_exists( $name, $this->meta ) ) {
 			return $this->meta[ $name ];
 		}
 
@@ -146,6 +147,36 @@ abstract class Base_Object_With_Meta extends Base_Object {
 	}
 
 	/**
+	 * Whether a meta key can't be stored as meta for this type of object. Nothing is reserved by default.
+	 * Contacts reserve their column names, so meta can never be mistaken for a column (for example a
+	 * user_id row deciding which WordPress user an auto-login link signs in as). Other objects keep
+	 * meta named like their columns on purpose, such as the funnel_id setting of an Add to Flow step.
+	 *
+	 * @param mixed $key
+	 *
+	 * @return bool
+	 */
+	public function is_reserved_meta_key( $key ) {
+		return false;
+	}
+
+	/**
+	 * Whether a key is the name of one of the object's columns or its identifier.
+	 *
+	 * @param mixed $key
+	 *
+	 * @return bool
+	 */
+	protected function is_column_name( $key ) {
+
+		if ( ! is_string( $key ) || $key === '' ) {
+			return false;
+		}
+
+		return $key === $this->get_identifier_key() || $this->get_db()->has_column( $key );
+	}
+
+	/**
 	 * Sanitize a meta value
 	 * This should be overridden in child classes as a fallback handler for sanitization.
 	 *
@@ -202,6 +233,10 @@ abstract class Base_Object_With_Meta extends Base_Object {
 			return $updated;
 		}
 
+		if ( $this->is_reserved_meta_key( $key ) ) {
+			return false;
+		}
+
 		if ( ! isset( $key, $this->meta ) ){
 			return $this->add_meta( $key, $value );
 		}
@@ -237,6 +272,10 @@ abstract class Base_Object_With_Meta extends Base_Object {
 
 			return $added;
 
+		}
+
+		if ( $this->is_reserved_meta_key( $key ) ) {
+			return false;
 		}
 
 		$value = $this->sanitize_meta( $key, $value );

@@ -565,6 +565,7 @@
       groups: [], fields: [],
     }, values = {}, // usually just the object meta
     onPropertiesUpdated = (properties) => {}, onChange = (properties) => {}, canEdit = () => true,
+    reservedNames = [], // the object's own fields, which a custom field can't be named after
   }) => {
 
     properties = copyObject(properties)
@@ -798,6 +799,15 @@
           if (isInternalNameInUse(newField.name, newField.id)) {
             Groundhogg.element.errorDialog({
               message: `The internal name <code>${ newField.name }</code> is already in use.`,
+            })
+            return
+          }
+
+          // nor one of the built-in fields, meta can't be saved under those
+          if (newField.name !== origField.name && reservedNames.includes(newField.name)) {
+            Groundhogg.element.errorDialog({
+              message: sprintf(__('The internal name %s is a built-in field. Choose another name.', 'groundhogg'),
+                `<code>${ newField.name }</code>`),
             })
             return
           }

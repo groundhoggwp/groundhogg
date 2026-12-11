@@ -238,6 +238,7 @@ class Contacts_Page extends Admin_Page {
 					'default_tab'                  => get_default_contact_tab(),
 					'meta_exclusions'              => $this->get_meta_key_exclusions(),
 					'gh_contact_custom_properties' => Properties::instance()->get_all(),
+					'reserved_field_names'         => Properties::reserved_names(),
 					'marketable'                   => $contact->is_marketable(),
 					'unsubReasons'                 => get_unsub_reasons(),
 					'i18n'                         => [

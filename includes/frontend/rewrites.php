@@ -560,7 +560,8 @@ class Rewrites {
 						exit;
 					}
 
-					$user = $contact->get_userdata();
+					// The linked user from the column, the one the key was made for
+					$user = get_userdata( $contact->get_user_id() );
 
 					// If there is no user account, send to the home page
 					if ( ! $user ) {

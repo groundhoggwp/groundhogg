@@ -133,6 +133,12 @@ class Add_Custom_Field extends Ability {
 			return new WP_Error( 'groundhogg_invalid_field_name', __( 'Could not derive a valid internal name from the label - provide one explicitly via `name`.', 'groundhogg' ) );
 		}
 
+		$reserved = self::reserved_field_name_error( $name );
+
+		if ( $reserved ) {
+			return $reserved;
+		}
+
 		$all = Properties::instance()->get_all();
 
 		if ( self::is_field_name_in_use( $name, $all['fields'] ) ) {

@@ -3014,6 +3014,7 @@
             groups: __groups(),
             fields: __fields(),
           },
+          reservedNames      : ContactEditor.reserved_field_names || [],
           onPropertiesUpdated: ({
             groups = [],
             fields = [],

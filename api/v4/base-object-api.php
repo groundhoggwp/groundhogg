@@ -969,6 +969,19 @@ abstract class Base_Object_Api extends Base_Api {
 
 		$meta = $request->get_json_params();
 
+		if ( is_array( $meta ) && method_exists( $object, 'is_reserved_meta_key' ) ) {
+
+			$reserved = array_values( array_filter( array_keys( $meta ), [ $object, 'is_reserved_meta_key' ] ) );
+
+			if ( ! empty( $reserved ) ) {
+				return self::ERROR_400( 'reserved_meta_key', sprintf(
+				/* translators: %s: meta keys */
+					__( 'These keys are fields, not meta, and can\'t be set here: %s', 'groundhogg' ),
+					implode( ', ', $reserved )
+				), [ 'keys' => $reserved ] );
+			}
+		}
+
 		$object->update_meta( $meta );
 
 		$this->do_object_updated_action( $object );

@@ -149,6 +149,12 @@ class Update_Custom_Field extends Ability {
 				return new WP_Error( 'groundhogg_invalid_field_name', __( 'Could not derive a valid internal name.', 'groundhogg' ) );
 			}
 
+			$reserved = $name !== ( $field['name'] ?? '' ) ? self::reserved_field_name_error( $name ) : null;
+
+			if ( $reserved ) {
+				return $reserved;
+			}
+
 			if ( self::is_field_name_in_use( $name, $all['fields'], $field['id'] ) ) {
 				return new WP_Error(
 					'groundhogg_field_name_in_use',

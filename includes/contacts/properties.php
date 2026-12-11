@@ -91,6 +91,16 @@ class Properties {
 		}, $fields );
 	}
 
+	/**
+	 * Names a custom field can't have, the contact's own fields (user_id, owner_id, email...).
+	 * Contact meta can't be saved under them, so a custom field by one of these names could never hold a value.
+	 *
+	 * @return string[]
+	 */
+	public static function reserved_names(): array {
+		return array_keys( get_db( 'contacts' )->get_columns() );
+	}
+
 	protected static function sanitize_stuff( $stuff, $callbacks ) {
 
 		return array_map( function ( $thing ) use ( $callbacks ) {

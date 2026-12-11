@@ -5502,6 +5502,26 @@ function pass_hasher() {
 }
 
 /**
+ * What a permissions key is hashed as. An auto_login key signs in as the contact's linked user,
+ * so it is bound to the user the contact was linked to when the key was made. Linking the contact
+ * to someone else later, however that happens, leaves the key unable to sign anyone in.
+ *
+ * @param string  $key
+ * @param Contact $contact
+ * @param string  $usage
+ *
+ * @return string
+ */
+function permissions_key_secret( $key, $contact, $usage ) {
+
+	if ( $usage !== 'auto_login' ) {
+		return $key;
+	}
+
+	return $key . '|' . $contact->get_user_id();
+}
+
+/**
  * Generate a key which can be used to perform high level operations that requires a level of authentication
  * For example change email preferences or auto-login.
  *
@@ -5520,8 +5540,12 @@ function generate_permissions_key( $contact = false, $usage = 'preferences', $ex
 		return false;
 	}
 
-	// Cache key is a combo of the contact ID and the usage case
+	// Cache key is a combo of the contact ID and the usage case, and the linked user an auto_login key is bound to
 	$cache_key = $contact->get_id() . ':' . $usage . ':' . $expiration;
+
+	if ( $usage === 'auto_login' ) {
+		$cache_key .= ':' . $contact->get_user_id();
+	}
 
 	// If a key was already created for the given contact within the current runtime
 	$key = wp_cache_get( $cache_key, 'permissions_keys', false, $found );
@@ -5543,7 +5567,7 @@ function generate_permissions_key( $contact = false, $usage = 'preferences', $ex
 	get_db( 'permissions_keys' )->add( [
 		'contact_id'       => $contact->get_id(),
 		'usage_type'       => sanitize_key( $usage ),
-		'permissions_key'  => pass_hasher()->HashPassword( $key ),
+		'permissions_key'  => pass_hasher()->HashPassword( permissions_key_secret( $key, $contact, $usage ) ),
 		'delete_after_use' => $delete_after_use,
 		'expiration_date'  => Ymd_His( time() + $expiration )
 	] );
@@ -5631,8 +5655,10 @@ function check_permissions_key( $key, $contact = false, $usage = 'preferences' )
 		return false;
 	}
 
+	$secret = permissions_key_secret( $key, $contact, $usage );
+
 	foreach ( $keys as $permissions_key ) {
-		if ( pass_hasher()->CheckPassword( $key, $permissions_key->permissions_key ) ) {
+		if ( pass_hasher()->CheckPassword( $secret, $permissions_key->permissions_key ) ) {
 
 			// Maybe delete after
 			if ( $permissions_key->delete_after_use ) {

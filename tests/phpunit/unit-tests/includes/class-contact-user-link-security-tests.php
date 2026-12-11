@@ -399,4 +399,293 @@ class Contact_User_Link_Security_Tests extends GH_UnitTestCase {
 			'usage_type' => 'auto_login',
 		] ) );
 	}
+
+	/* ---------------------------------------------------------------------
+	 * Meta named like a column (CVE-2026-149586)
+	 *
+	 * The reported chain: a sales_rep writes a contactmeta row named user_id through
+	 * PUT /gh/v4/contacts/{id}/meta. With the user_id column at 0, the meta row stood in for it,
+	 * so the contact resolved to whoever the meta named. The rep pointed it at themselves, sent an
+	 * email with {auto_login_url} to their own inbox, flipped the meta to an administrator and
+	 * redeemed the still valid key.
+	 * ------------------------------------------------------------------- */
+
+	/**
+	 * @return Contact a fresh instance, read from the DB
+	 */
+	protected function reload( $contact_id ) {
+		return new Contact( $contact_id );
+	}
+
+	/**
+	 * A meta row as it could have been saved before the fix, bypassing the guard.
+	 */
+	protected function plant_meta( $contact_id, $key, $value ) {
+		get_db( 'contactmeta' )->add_meta( $contact_id, $key, $value );
+	}
+
+	public function test_rest_meta_route_rejects_user_id() {
+
+		$admin_id = $this->contactless_admin();
+		$rep_id   = self::factory()->user->create( [ 'role' => 'sales_rep' ] );
+		$contact  = $this->owned_contact( $rep_id );
+
+		wp_set_current_user( $rep_id );
+
+		foreach ( [ 'PUT', 'POST' ] as $method ) {
+
+			$request = new WP_REST_Request( $method, '/gh/v4/contacts/' . $contact->get_id() . '/meta' );
+			$request->set_header( 'Content-Type', 'application/json' );
+			$request->set_body( wp_json_encode( [ 'user_id' => $admin_id, 'favourite_colour' => 'green' ] ) );
+
+			$response = rest_do_request( $request );
+
+			$this->assertSame( 400, $response->get_status(), $method );
+			$this->assertSame( 'reserved_meta_key', $response->as_error()->get_error_code(), $method );
+		}
+
+		$this->assertSame( '', get_db( 'contactmeta' )->get_meta( $contact->get_id(), 'user_id', true ) );
+		$this->assertSame( 0, $this->reload( $contact->get_id() )->get_user_id() );
+	}
+
+	public function test_rest_meta_route_still_updates_other_meta() {
+
+		$rep_id  = self::factory()->user->create( [ 'role' => 'sales_rep' ] );
+		$contact = $this->owned_contact( $rep_id );
+
+		wp_set_current_user( $rep_id );
+
+		$request = new WP_REST_Request( 'PUT', '/gh/v4/contacts/' . $contact->get_id() . '/meta' );
+		$request->set_header( 'Content-Type', 'application/json' );
+		$request->set_body( wp_json_encode( [ 'favourite_colour' => 'green' ] ) );
+
+		$this->assertSame( 200, rest_do_request( $request )->get_status() );
+		$this->assertSame( 'green', get_db( 'contactmeta' )->get_meta( $contact->get_id(), 'favourite_colour', true ) );
+	}
+
+	public function test_column_names_cannot_be_saved_as_meta() {
+
+		$admin_id = $this->contactless_admin();
+		$contact  = $this->owned_contact( $admin_id );
+
+		foreach ( [ 'user_id', 'owner_id', 'email', 'optin_status', 'ID' ] as $key ) {
+			$this->assertTrue( $contact->is_reserved_meta_key( $key ), $key );
+			$this->assertFalse( $contact->update_meta( $key, $admin_id ), "update_meta $key" );
+			$this->assertFalse( $contact->add_meta( $key, $admin_id ), "add_meta $key" );
+			$this->assertSame( '', get_db( 'contactmeta' )->get_meta( $contact->get_id(), $key, true ), $key );
+		}
+
+		// array form, the one the REST route and the abilities use: the rest still goes through
+		$contact->update_meta( [ 'user_id' => $admin_id, 'favourite_colour' => 'blue' ] );
+
+		$this->assertSame( '', get_db( 'contactmeta' )->get_meta( $contact->get_id(), 'user_id', true ) );
+		$this->assertSame( 'blue', get_db( 'contactmeta' )->get_meta( $contact->get_id(), 'favourite_colour', true ) );
+
+		$this->assertFalse( $contact->is_reserved_meta_key( 'favourite_colour' ) );
+		$this->assertFalse( $contact->is_reserved_meta_key( 'user_id_backup' ) );
+		$this->assertFalse( $contact->is_reserved_meta_key( 0 ) );
+	}
+
+	public function test_a_user_id_meta_row_does_not_link_the_contact() {
+
+		$admin_id = $this->contactless_admin();
+		$rep_id   = self::factory()->user->create( [ 'role' => 'sales_rep' ] );
+		$contact  = $this->owned_contact( $rep_id );
+
+		$this->plant_meta( $contact->get_id(), 'user_id', $admin_id );
+
+		$contact = $this->reload( $contact->get_id() );
+
+		$this->assertSame( 0, $contact->get_user_id() );
+		$this->assertFalse( $contact->get_userdata() );
+		$this->assertSame( 0, $contact->user_id, 'reading the column as a property' );
+
+		// still there as meta, read as meta
+		$this->assertEquals( $admin_id, $contact->get_meta( 'user_id' ) );
+	}
+
+	public function test_an_owner_id_meta_row_does_not_change_the_owner() {
+
+		$rep_id  = self::factory()->user->create( [ 'role' => 'sales_rep' ] );
+		$contact = get_contactdata( self::factory()->contacts->create( [ 'owner_id' => 0 ] ) );
+
+		$this->plant_meta( $contact->get_id(), 'owner_id', $rep_id );
+
+		$contact = $this->reload( $contact->get_id() );
+
+		$this->assertSame( 0, $contact->get_owner_id() );
+		$this->assertSame( 0, $contact->owner_id );
+	}
+
+	public function test_meta_still_reads_as_a_property_when_no_column_has_its_name() {
+
+		$contact = $this->owned_contact( 0 );
+		$this->plant_meta( $contact->get_id(), 'favourite_colour', 'green' );
+
+		$this->assertSame( 'green', $this->reload( $contact->get_id() )->favourite_colour );
+	}
+
+	/* ---------------------------------------------------------------------
+	 * auto_login keys are bound to the user they were made for
+	 * ------------------------------------------------------------------- */
+
+	/**
+	 * @return Contact a contact linked to a new user with the given role
+	 */
+	protected function contact_linked_to( $role ) {
+
+		$user_id = self::factory()->user->create( [ 'role' => $role ] );
+		$this->detach_user_contact( $user_id );
+
+		$contact_id = self::factory()->contacts->create();
+		get_db( 'contacts' )->update( $contact_id, [ 'user_id' => $user_id ] );
+
+		return $this->reload( $contact_id );
+	}
+
+	public function test_auto_login_key_works_for_the_user_it_was_made_for() {
+
+		$contact = $this->contact_linked_to( 'subscriber' );
+		$key     = \Groundhogg\generate_permissions_key( $contact, 'auto_login', DAY_IN_SECONDS );
+
+		$this->assertTrue( \Groundhogg\check_permissions_key( $key, $this->reload( $contact->get_id() ), 'auto_login' ) );
+	}
+
+	public function test_auto_login_key_stops_working_when_the_contact_is_linked_to_someone_else() {
+
+		$contact  = $this->contact_linked_to( 'sales_rep' );
+		$admin_id = $this->contactless_admin();
+
+		$key = \Groundhogg\generate_permissions_key( $contact, 'auto_login', DAY_IN_SECONDS );
+
+		// straight to the table, so the hook that deletes auto_login keys on a user_id change doesn't run:
+		// the key has to fail on its own, whatever changed the link
+		get_db( 'contacts' )->update( $contact->get_id(), [ 'user_id' => $admin_id ] );
+
+		$relinked = $this->reload( $contact->get_id() );
+		$this->assertSame( $admin_id, $relinked->get_user_id() );
+
+		$this->assertFalse( \Groundhogg\check_permissions_key( $key, $relinked, 'auto_login' ) );
+	}
+
+	public function test_auto_login_key_made_without_a_linked_user_cannot_sign_in_once_linked() {
+
+		$admin_id = $this->contactless_admin();
+		$contact  = $this->owned_contact( 0 );
+
+		$key = \Groundhogg\generate_permissions_key( $contact, 'auto_login', DAY_IN_SECONDS );
+
+		get_db( 'contacts' )->update( $contact->get_id(), [ 'user_id' => $admin_id ] );
+
+		$this->assertFalse( \Groundhogg\check_permissions_key( $key, $this->reload( $contact->get_id() ), 'auto_login' ) );
+	}
+
+	public function test_other_keys_are_not_bound_to_the_user() {
+
+		$contact  = $this->contact_linked_to( 'subscriber' );
+		$admin_id = $this->contactless_admin();
+
+		$key = \Groundhogg\generate_permissions_key( $contact, 'preferences', DAY_IN_SECONDS );
+
+		get_db( 'contacts' )->update( $contact->get_id(), [ 'user_id' => $admin_id ] );
+
+		$this->assertTrue( \Groundhogg\check_permissions_key( $key, $this->reload( $contact->get_id() ), 'preferences' ) );
+	}
+
+	public function test_reported_chain_with_a_planted_meta_row_does_not_sign_in_as_the_admin() {
+
+		$admin_id = $this->contactless_admin();
+		$rep_id   = self::factory()->user->create( [ 'role' => 'sales_rep' ] );
+		$this->detach_user_contact( $rep_id );
+		$contact = $this->owned_contact( $rep_id );
+
+		// 1. meta points at the rep (planted, as the REST route now refuses it)
+		$this->plant_meta( $contact->get_id(), 'user_id', $rep_id );
+
+		// 2. a key is made for the contact, as sending a test email would
+		$key = \Groundhogg\generate_permissions_key( $this->reload( $contact->get_id() ), 'auto_login', DAY_IN_SECONDS );
+
+		// 3. meta flipped to the admin
+		get_db( 'contactmeta' )->update_meta( $contact->get_id(), 'user_id', $admin_id );
+
+		// 4. what the auto-login route checks
+		$target = $this->reload( $contact->get_id() );
+
+		$this->assertFalse( $target->get_userdata(), 'the contact has no user to sign in as' );
+
+		// and were it linked to the admin for real, the key wasn't made for the admin
+		get_db( 'contacts' )->update( $contact->get_id(), [ 'user_id' => $admin_id ] );
+		$this->assertFalse( \Groundhogg\check_permissions_key( $key, $this->reload( $contact->get_id() ), 'auto_login' ) );
+	}
+
+	/* ---------------------------------------------------------------------
+	 * Only contacts reserve their column names
+	 * ------------------------------------------------------------------- */
+
+	public function test_add_to_flow_step_still_saves_its_funnel_id_setting() {
+
+		$flow   = self::factory()->funnels->create( [ 'status' => 'inactive' ] );
+		$target = self::factory()->funnels->create( [ 'status' => 'inactive' ] );
+
+		$step = self::factory()->steps->create_and_get( [
+			'funnel_id'   => $flow,
+			'step_type'   => 'add_to_flow',
+			'step_group'  => 'action',
+			'step_status' => 'active',
+		] );
+
+		$this->assertFalse( $step->is_reserved_meta_key( 'funnel_id' ) );
+		// straight to meta, as saving an inactive flow or committing an active one does
+		$this->assertTrue( (bool) $step->update_meta_bypass_changes( 'funnel_id', $target ) );
+
+		$this->assertEquals( $target, get_db( 'stepmeta' )->get_meta( $step->get_id(), 'funnel_id', true ) );
+		$this->assertEquals( $target, ( new \Groundhogg\Step( $step->get_id() ) )->get_meta( 'funnel_id' ) );
+	}
+
+	public function test_submission_keeps_posted_fields_named_like_its_columns() {
+
+		$contact = $this->owned_contact( 0 );
+
+		$submission = new \Groundhogg\Submission();
+		$submission->create( [ 'type' => 'custom', 'name' => 'Survey', 'contact_id' => $contact->get_id() ] );
+
+		$submission->add_posted_data( [ 'name' => 'Jane Doe', 'type' => 'Wholesale', 'company' => 'Acme' ] );
+
+		$meta_db = get_db( 'submissionmeta' );
+
+		$this->assertSame( 'Jane Doe', $meta_db->get_meta( $submission->get_id(), 'name', true ) );
+		$this->assertSame( 'Wholesale', $meta_db->get_meta( $submission->get_id(), 'type', true ) );
+		$this->assertSame( 'Acme', $meta_db->get_meta( $submission->get_id(), 'company', true ) );
+	}
+
+	public function test_custom_fields_cannot_be_named_after_contact_fields() {
+
+		if ( ! function_exists( 'wp_get_ability' ) || ! wp_get_ability( 'groundhogg/add-custom-field' ) ) {
+			$this->markTestSkipped( 'The custom field abilities are not registered.' );
+		}
+
+		wp_set_current_user( self::factory()->user->create( [ 'role' => 'administrator' ] ) );
+
+		foreach ( [ 'user_id', 'owner_id', 'email' ] as $name ) {
+			$out = wp_get_ability( 'groundhogg/add-custom-field' )->execute( [
+				'label' => 'Linked user', 'type' => 'text', 'group' => 'Survey', 'name' => $name,
+			] );
+
+			$this->assertWPError( $out, $name );
+			$this->assertSame( 'groundhogg_field_name_reserved', $out->get_error_code(), $name );
+		}
+
+		$added = wp_get_ability( 'groundhogg/add-custom-field' )->execute( [
+			'label' => 'Linked user id', 'type' => 'text', 'group' => 'Survey', 'name' => 'linked_user_id',
+		] );
+
+		$this->assertNotWPError( $added );
+
+		$renamed = wp_get_ability( 'groundhogg/update-custom-field' )->execute( [
+			'id' => $added['field']['id'], 'name' => 'user_id',
+		] );
+
+		$this->assertWPError( $renamed );
+		$this->assertSame( 'groundhogg_field_name_reserved', $renamed->get_error_code() );
+	}
 }
