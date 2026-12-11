@@ -12,7 +12,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 $step = new Step( absint( get_url_var( 'step' ) ) );
 
 ?>
-<div class="display-flex gap-20 align-center">
+<div class="gh-report-heading">
     <h1 class="report-title"><?php echo esc_html( $step->get_title() ) ?></h1>
 </div>
 <div class="display-grid gap-20">

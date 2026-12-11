@@ -338,6 +338,50 @@ abstract class Admin_Page extends Supports_Errors {
 	}
 
 	/**
+	 * Put an object in exactly these campaigns, like the REST API does when it's given campaigns
+	 *
+	 * @param \Groundhogg\Base_Object $object
+	 * @param int[]                   $campaign_ids
+	 *
+	 * @return void
+	 */
+	protected function set_campaigns( $object, array $campaign_ids ) {
+
+		$campaign_ids = wp_parse_id_list( $campaign_ids );
+		$has          = array_map( function ( $campaign ) {
+			return $campaign->get_id();
+		}, $object->get_related_objects( 'campaign' ) );
+
+		foreach ( array_diff( $campaign_ids, $has ) as $campaign_id ) {
+			$campaign = new \Groundhogg\Campaign( $campaign_id );
+
+			if ( $campaign->exists() ) {
+				$object->create_relationship( $campaign );
+			}
+		}
+
+		foreach ( array_diff( $has, $campaign_ids ) as $campaign_id ) {
+			$object->delete_relationship( new \Groundhogg\Campaign( $campaign_id ) );
+		}
+	}
+
+	/**
+	 * The campaigns an object is in, for a quick edit's campaign picker
+	 *
+	 * @param \Groundhogg\Base_Object $object
+	 *
+	 * @return array[] [ id, text ]
+	 */
+	protected function get_campaign_options( $object ): array {
+		return array_values( array_map( function ( $campaign ) {
+			return [
+				'id'   => $campaign->get_id(),
+				'text' => $campaign->get_name(),
+			];
+		}, $object->get_related_objects( 'campaign' ) ) );
+	}
+
+	/**
 	 * @param $action
 	 *
 	 * @return bool

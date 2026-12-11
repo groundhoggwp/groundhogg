@@ -13,7 +13,7 @@ $broadcast = new Broadcast( absint( get_url_var( 'broadcast' ) ) );
 
 
 ?>
-<div class="display-flex gap-20 align-center">
+<div class="gh-report-heading">
     <h1 class="report-title"><?php echo esc_html( $broadcast->get_title() ) ?></h1>
 	<?php if ( $broadcast->is_email() ): ?>
         <a href="#gh-email-preview/<?php echo esc_attr( $broadcast->get_object_id() ); ?>" class="gh-button secondary"><?php esc_html_e( 'Preview', 'groundhogg' ); ?></a>

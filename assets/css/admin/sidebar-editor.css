@@ -65,6 +65,9 @@
 .gh-sidebar-editor .gh-sidebar-editor-toggle label.gh-switch input:checked + .slider:before {
   transform: translateX(56px);
 }
+.gh-sidebar-editor select.full-width {
+  max-width: none;
+}
 .gh-sidebar-editor .gh-sidebar-editor-server-fields:empty {
   display: none;
 }

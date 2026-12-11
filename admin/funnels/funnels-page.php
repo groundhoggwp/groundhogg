@@ -76,11 +76,128 @@ class Funnels_Page extends Admin_Page {
 		add_action( 'wp_ajax_gh_flow_operations', [ $this, 'ajax_flow_operations' ] );
 		add_action( 'wp_ajax_gh_flow_action', [ $this, 'ajax_flow_action' ] );
 		add_action( 'wp_ajax_gh_flow_simulate', [ $this, 'ajax_simulate' ] );
+		add_action( 'wp_ajax_groundhogg_flow_quick_edit', [ $this, 'ajax_flow_quick_edit' ] );
+		add_action( 'wp_ajax_groundhogg_save_flow_quick_edit', [ $this, 'ajax_save_flow_quick_edit' ] );
 
 		add_action( 'wp_ajax_gh_funnel_editor_full_screen_preference', [
 			$this,
 			'update_user_full_screen_preference'
 		] );
+	}
+
+	/**
+	 * The flow that a quick edit opens or saves, or an error when it can't be quick edited
+	 *
+	 * @return Funnel|WP_Error
+	 */
+	protected function get_quick_edit_flow() {
+
+		$funnel = new Funnel( absint( get_post_var( 'flow' ) ) );
+
+		if ( ! $funnel->exists() ) {
+			return new WP_Error( 'not_found', __( 'That flow no longer exists.', 'groundhogg' ) );
+		}
+
+		$lock_holder = check_lock( $funnel );
+
+		// someone has it open in the flow editor, which would save over the changes
+		if ( $lock_holder ) {
+			/* translators: %s: a user's display name */
+			return new WP_Error( 'locked', sprintf( __( '%s is editing this flow right now.', 'groundhogg' ), get_userdata( $lock_holder )->display_name ) );
+		}
+
+		return $funnel;
+	}
+
+	/**
+	 * What the quick edit beside the flows table shows for a flow
+	 *
+	 * @param Funnel $funnel
+	 *
+	 * @return array
+	 */
+	protected function get_quick_edit_item( Funnel $funnel ) {
+
+		if ( ! class_exists( Funnels_Table::class ) ) {
+			include_once __DIR__ . '/funnels-table.php';
+		}
+
+		return [
+			'ID'          => $funnel->get_id(),
+			'title'       => $funnel->get_title(),
+			'status'      => $funnel->get_status(),
+			'description' => (string) $funnel->get_meta( 'description' ),
+			'campaigns'   => $this->get_campaign_options( $funnel ),
+			'edit_url'    => $funnel->admin_link(),
+			'report_url'  => admin_page_url( 'gh_reporting', [
+				'tab'    => 'funnels',
+				'funnel' => $funnel->get_id(),
+			] ),
+			'export_url'  => $funnel->export_url(),
+			'row'         => ( new Funnels_Table() )->get_row_html( $funnel ),
+		];
+	}
+
+	/**
+	 * Load a flow into the quick edit beside the table
+	 *
+	 * @return void
+	 */
+	public function ajax_flow_quick_edit() {
+
+		if ( ! verify_admin_ajax_nonce() || ! current_user_can( 'edit_funnels' ) ) {
+			$this->wp_die_no_access();
+		}
+
+		$funnel = $this->get_quick_edit_flow();
+
+		if ( is_wp_error( $funnel ) ) {
+			wp_send_json_error( [ 'message' => $funnel->get_error_message() ] );
+		}
+
+		wp_send_json_success( $this->get_quick_edit_item( $funnel ) );
+	}
+
+	/**
+	 * Save a flow from the quick edit beside the table: its title, status, description and campaigns
+	 *
+	 * @return void
+	 */
+	public function ajax_save_flow_quick_edit() {
+
+		if ( ! verify_admin_ajax_nonce() || ! current_user_can( 'edit_funnels' ) ) {
+			$this->wp_die_no_access();
+		}
+
+		$funnel = $this->get_quick_edit_flow();
+
+		if ( is_wp_error( $funnel ) ) {
+			wp_send_json_error( [ 'message' => $funnel->get_error_message() ] );
+		}
+
+		$title = sanitize_text_field( get_post_var( 'title' ) );
+
+		if ( empty( $title ) ) {
+			wp_send_json_error( [ 'message' => __( 'The flow needs a title.', 'groundhogg' ) ] );
+		}
+
+		$data = [
+			'title' => $title,
+		];
+
+		// archived flows are restored from the table, not here
+		$status = get_post_var( 'status' );
+
+		if ( $funnel->get_status() !== 'archived' && in_array( $status, [ 'active', 'inactive' ], true ) ) {
+			$data['status'] = $status;
+		}
+
+		$funnel->update( $data );
+		$funnel->update_meta( 'description', sanitize_textarea_field( get_post_var( 'description' ) ) );
+
+		$this->set_campaigns( $funnel, wp_parse_id_list( get_post_var( 'campaigns', [] ) ) );
+
+		wp_send_json_success( $this->get_quick_edit_item( new Funnel( $funnel->get_id() ) ) );
 	}
 
 	public function ajax_simulate() {
@@ -323,6 +440,10 @@ class Funnels_Page extends Admin_Page {
 
 				wp_enqueue_script( 'groundhogg-admin-filter-funnels' );
 				wp_add_inline_script( 'groundhogg-admin-filter-funnels', "Groundhogg.authors = " . wp_json_encode( $results ) );
+
+				// the quick edit
+				wp_enqueue_style( 'groundhogg-admin-sidebar-editor' );
+				wp_enqueue_script( 'groundhogg-admin-flows-list' );
 
 				break;
 		}

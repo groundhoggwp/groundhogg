@@ -81,6 +81,11 @@
     }
   }
 
+  // WordPress caps a select's width
+  select.full-width {
+    max-width: none;
+  }
+
   // fields rendered by PHP for the old edit screens' form tables, stacked to fit the narrower pane
   .gh-sidebar-editor-server-fields {
     &:empty {

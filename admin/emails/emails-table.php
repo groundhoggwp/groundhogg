@@ -750,6 +750,28 @@ class Emails_Table extends Table {
 	 *
 	 * @return array
 	 */
+	/**
+	 * The row action that opens the email in the quick edit beside the table, also in a new tab
+	 *
+	 * @param Email $email
+	 *
+	 * @return array
+	 */
+	protected function quick_edit_action( Email $email ) {
+		return [
+			'class'     => 'quick-edit',
+			'display'   => esc_html__( 'Quick edit', 'groundhogg' ),
+			'url'       => admin_page_url( 'gh_emails', array_filter( [
+				'view'       => $this->get_view(),
+				'quick_edit' => $email->get_id(),
+			] ) ),
+			'linkProps' => [
+				'class'   => 'quick-edit-email',
+				'data-id' => $email->get_id(),
+			],
+		];
+	}
+
 	protected function get_row_actions( $item, $column_name, $primary ) {
 
 		$actions = [];
@@ -757,6 +779,7 @@ class Emails_Table extends Table {
 		switch ( $this->get_view() ) {
 			default:
 				$actions[] = [ 'class' => 'edit', 'display' => esc_html__( 'Edit' , 'groundhogg' ), 'url' => $item->admin_link() ];
+				$actions[] = $this->quick_edit_action( $item );
 				$actions[] = [ 'class' => 'gh-email-preview', 'display' => esc_html__( 'Preview' , 'groundhogg' ), 'url' => '#gh-email-preview/' . $item->get_id() ];
 				$actions[] = [
 					'class'   => 'duplicate',
@@ -783,6 +806,7 @@ class Emails_Table extends Table {
 				break;
 			case 'global-blocks':
 				$actions[] = [ 'class' => 'edit', 'display' => esc_html__( 'Edit', 'groundhogg' ), 'url' => $item->admin_link() ];
+				$actions[] = $this->quick_edit_action( $item );
 				$actions[] = [ 'class' => 'gh-email-preview', 'display' => esc_html__( 'Preview', 'groundhogg' ), 'url' => '#gh-email-preview/' . $item->get_id() ];
 				$actions[] = [
 					'class'   => 'trash',

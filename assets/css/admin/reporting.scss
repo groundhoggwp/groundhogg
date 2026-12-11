@@ -671,3 +671,26 @@ table.groundhogg-report-table td:last-child {
     display: none;
   }
 }
+
+// A single flow's, broadcast's or email step's report: its title, with a button beside it like Edit Flow, above the
+// cards. WordPress pads an h1 more at the top than the bottom, which puts the title below the button's middle.
+.gh-report-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 16px;
+  margin: 10px 0 20px;
+
+  h1.report-title {
+    margin: 0;
+    padding: 0;
+    font-size: 24px;
+    font-weight: 600;
+    line-height: 1.3;
+    overflow-wrap: anywhere;
+  }
+
+  .gh-button {
+    flex: none;
+  }
+}

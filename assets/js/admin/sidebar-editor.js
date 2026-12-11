@@ -95,6 +95,43 @@
   ])
 
   /**
+   * Picks campaigns, and makes one from what's typed, like the flow and email editors' campaign settings
+   *
+   * @param id string
+   * @param selected {id: number, text: string}[] the campaigns it's in
+   * @param onChange function given the picked campaigns' IDs
+   */
+  const CampaignsPicker = (id, selected, onChange) => {
+
+    const { campaigns: CampaignsStore } = Groundhogg.stores
+
+    const option = ({
+      ID,
+      data,
+    }) => ( {
+      id  : ID,
+      text: data.name,
+    } )
+
+    return MakeEl.ItemPicker({
+      id,
+      noneSelected: __('Add a campaign...', 'groundhogg'),
+      selected,
+      tags        : true,
+      fetchOptions: async search => ( await CampaignsStore.fetchItems({
+        search,
+        limit: 20,
+      }) ).map(option),
+      createOption: async name => option(await CampaignsStore.create({
+        data: {
+          name,
+        },
+      })),
+      onChange    : items => onChange(items.map(item => item.id)),
+    })
+  }
+
+  /**
    * Fields rendered by PHP, such as the ones add-ons put in the old edit screens. Changing one is an unsaved change.
    *
    * @param id string
@@ -132,10 +169,12 @@
    * @param config.onRender function given { item, draft, changed }, called once the editor is on the page, for
    *                        fields that are set up by their ID
    * @param config.toggle object|null { key, on, off, onLabel, offLabel, title } a switch in the header
-   * @param config.status object|null { key, active, inactive, confirmDeactivate, messages: { activated, deactivated } }
-   *                      Activate and Deactivate buttons around the save button, like the flow editor's header. They
-   *                      set the draft value and save, along with any other changes. confirmDeactivate is optional,
-   *                      the alert and confirmText of a dangerConfirmationModal shown before deactivating.
+   * @param config.status object|null { key, active, inactive, confirmDeactivate, labels: { activate, deactivate },
+   *                      messages: { activated, deactivated } } Activate and Deactivate buttons around the save
+   *                      button, like the flow editor's header. They set the draft value and save, along with any
+   *                      other changes. confirmDeactivate is optional, the alert and confirmText of a
+   *                      dangerConfirmationModal shown before deactivating. labels name the buttons otherwise, like
+   *                      the email editor's Publish and Move to draft.
    * @param config.panels function given { item, draft, changed }, returns the panels below the header
    * @param config.save function async, given { item, draft } returns the saved item, with the row's HTML in `row`
    * @param config.moreActions function given the item, returns more menu items, each { key, text, onSelect }
@@ -174,6 +213,11 @@
     if (status) {
       status = {
         ...status,
+        labels  : {
+          activate  : __('Activate', 'groundhogg'),
+          deactivate: __('Deactivate', 'groundhogg'),
+          ...status.labels,
+        },
         messages: {
           activated  : __('Activated!', 'groundhogg'),
           deactivated: __('Deactivated!', 'groundhogg'),
@@ -374,7 +418,7 @@
               onConfirm: () => setStatus(status.inactive),
             })
           },
-        }, __('Deactivate', 'groundhogg')),
+        }, status.labels.deactivate),
         SaveButton(),
       ] : [
         SaveButton('gh-button secondary'),
@@ -383,7 +427,7 @@
           className: 'gh-button action',
           disabled : editing.saving,
           onClick  : () => setStatus(status.active),
-        }, __('Activate', 'groundhogg')),
+        }, status.labels.activate),
       ]
 
       // the buttons that save, which change with the status
@@ -726,6 +770,7 @@
   Groundhogg.SidebarEditor.Panel = Panel
   Groundhogg.SidebarEditor.Field = Field
   Groundhogg.SidebarEditor.CopyField = CopyField
+  Groundhogg.SidebarEditor.CampaignsPicker = CampaignsPicker
   Groundhogg.SidebarEditor.ServerFields = ServerFields
   Groundhogg.SidebarEditor.serializeFields = serializeFields
 

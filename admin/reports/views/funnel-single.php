@@ -19,7 +19,7 @@ if ( ! $funnel->exists() ) {
 
 ?>
 
-<div class="display-flex gap-20 align-center">
+<div class="gh-report-heading">
     <h1 class="report-title"><?php echo esc_html( $funnel->get_title() ); ?></h1>
 	<?php html( 'a', [
 		'target' => '_blank',

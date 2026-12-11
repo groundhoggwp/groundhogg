@@ -10,8 +10,11 @@ use Groundhogg\Funnel;
 use Groundhogg\Mcp\Build_With_AI;
 use Groundhogg_Email_Services;
 use WP_Error;
+use function Groundhogg\check_lock;
 use function Groundhogg\get_db;
 use function Groundhogg\get_post_var;
+use function Groundhogg\get_sender_profiles;
+use function Groundhogg\verify_admin_ajax_nonce;
 use function Groundhogg\get_request_var;
 use function Groundhogg\get_url_var;
 use function Groundhogg\html;
@@ -150,6 +153,9 @@ class Emails_Page extends Admin_Page {
 
 			wp_enqueue_script( 'groundhogg-admin-filter-emails' );
 			wp_enqueue_script( 'groundhogg-admin-emails-list' );
+
+			// the quick edit
+			wp_enqueue_style( 'groundhogg-admin-sidebar-editor' );
 		}
 
 		remove_editor_styles();
@@ -519,6 +525,147 @@ class Emails_Page extends Admin_Page {
 	}
 
 	protected function add_ajax_actions() {
-		// TODO: Implement add_ajax_actions() method.
+		add_action( 'wp_ajax_groundhogg_email_quick_edit', [ $this, 'ajax_email_quick_edit' ] );
+		add_action( 'wp_ajax_groundhogg_save_email_quick_edit', [ $this, 'ajax_save_email_quick_edit' ] );
+	}
+
+	/**
+	 * The email that a quick edit opens or saves, or an error when it can't be quick edited
+	 *
+	 * @return Email|WP_Error
+	 */
+	protected function get_quick_edit_email() {
+
+		$email = new Email( absint( get_post_var( 'email' ) ) );
+
+		if ( ! $email->exists() ) {
+			return new WP_Error( 'not_found', __( 'That email no longer exists.', 'groundhogg' ) );
+		}
+
+		$lock_holder = check_lock( $email );
+
+		// someone has it open in the email editor, which would save over the changes
+		if ( $lock_holder ) {
+			/* translators: %s: a user's display name */
+			return new WP_Error( 'locked', sprintf( __( '%s is editing this email right now.', 'groundhogg' ), get_userdata( $lock_holder )->display_name ) );
+		}
+
+		return $email;
+	}
+
+	/**
+	 * What the quick edit beside the emails table shows for an email
+	 *
+	 * @param Email $email
+	 *
+	 * @return array
+	 */
+	protected function get_quick_edit_item( Email $email ) {
+
+		if ( ! class_exists( Emails_Table::class ) ) {
+			include_once __DIR__ . '/emails-table.php';
+		}
+
+		$senders = [];
+
+		foreach ( get_sender_profiles() as $key => $profile ) {
+			$senders[] = [
+				'value' => $key,
+				'text'  => $profile['display'],
+			];
+		}
+
+		return [
+			'ID'           => $email->get_id(),
+			'title'        => $email->get_title(),
+			'status'       => $email->is_draft() ? 'draft' : 'ready',
+			// global blocks are put in other emails, they aren't sent on their own
+			'is_block'     => $email->get_message_type() === 'global_block',
+			'subject'      => $email->get_subject_line(),
+			'pre_header'   => $email->get_pre_header(),
+			'from_profile' => $email->from_profile ?: 'default',
+			'message_type' => $email->get_message_type() === Groundhogg_Email_Services::TRANSACTIONAL ? Groundhogg_Email_Services::TRANSACTIONAL : Groundhogg_Email_Services::MARKETING,
+			'campaigns'    => $this->get_campaign_options( $email ),
+			'senders'      => $senders,
+			'edit_url'     => $email->admin_link(),
+			'row'          => ( new Emails_Table() )->get_row_html( $email ),
+		];
+	}
+
+	/**
+	 * Load an email into the quick edit beside the table
+	 *
+	 * @return void
+	 */
+	public function ajax_email_quick_edit() {
+
+		if ( ! verify_admin_ajax_nonce() || ! current_user_can( 'edit_emails' ) ) {
+			$this->wp_die_no_access();
+		}
+
+		$email = $this->get_quick_edit_email();
+
+		if ( is_wp_error( $email ) ) {
+			wp_send_json_error( [ 'message' => $email->get_error_message() ] );
+		}
+
+		wp_send_json_success( $this->get_quick_edit_item( $email ) );
+	}
+
+	/**
+	 * Save an email from the quick edit beside the table: its title, status, subject line, preview text, sender, type
+	 * and campaigns
+	 *
+	 * @return void
+	 */
+	public function ajax_save_email_quick_edit() {
+
+		if ( ! verify_admin_ajax_nonce() || ! current_user_can( 'edit_emails' ) ) {
+			$this->wp_die_no_access();
+		}
+
+		$email = $this->get_quick_edit_email();
+
+		if ( is_wp_error( $email ) ) {
+			wp_send_json_error( [ 'message' => $email->get_error_message() ] );
+		}
+
+		$title = sanitize_text_field( get_post_var( 'title' ) );
+
+		if ( empty( $title ) ) {
+			wp_send_json_error( [ 'message' => __( 'The email needs a title.', 'groundhogg' ) ] );
+		}
+
+		$data = [
+			'title'        => $title,
+			'status'       => get_post_var( 'status' ) === 'ready' ? 'ready' : 'draft',
+			'last_updated' => current_time( 'mysql' ),
+		];
+
+		// global blocks are put in other emails, they don't have these
+		if ( $email->get_message_type() !== 'global_block' ) {
+
+			$data['subject']    = sanitize_text_field( get_post_var( 'subject' ) );
+			$data['pre_header'] = sanitize_text_field( get_post_var( 'pre_header' ) );
+
+			$from_profile = sanitize_text_field( get_post_var( 'from_profile' ) );
+
+			if ( isset( get_sender_profiles()[ $from_profile ] ) ) {
+				$data['from_profile'] = $from_profile;
+			}
+
+			$message_type = get_post_var( 'message_type' );
+
+			// a version's type is its email's
+			if ( ! $email->get_parent_id() && in_array( $message_type, [ Groundhogg_Email_Services::MARKETING, Groundhogg_Email_Services::TRANSACTIONAL ], true ) ) {
+				$data['message_type'] = $message_type;
+			}
+
+			$this->set_campaigns( $email, wp_parse_id_list( get_post_var( 'campaigns', [] ) ) );
+		}
+
+		$email->update( $data );
+
+		wp_send_json_success( $this->get_quick_edit_item( new Email( $email->get_id() ) ) );
 	}
 }

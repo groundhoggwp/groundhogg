@@ -490,9 +490,45 @@ a.gh-button.danger:focus {
   width: 50%;
 }
 
-table.wp-list-table.funnels th.column-active_contacts,
-table.wp-list-table.funnels td.column-active_contacts {
-  text-align: center;
+table.wp-list-table.funnels th.column-activity {
+  width: 190px;
+}
+table.wp-list-table.funnels .gh-flow-stat {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+  line-height: 1.7;
+}
+table.wp-list-table.funnels .gh-flow-stat .gh-flow-stat-label {
+  color: var(--gh-dark-50);
+  cursor: default;
+}
+table.wp-list-table.funnels .gh-flow-stat .gh-flow-stat-label .gh-tooltip {
+  max-width: 220px;
+}
+table.wp-list-table.funnels .gh-flow-stat .gh-flow-stat-value {
+  font-weight: 600;
+  text-align: right;
+  white-space: nowrap;
+}
+table.wp-list-table.funnels th.column-campaigns {
+  width: 15%;
+}
+table.wp-list-table.funnels th.column-last_updated {
+  width: 190px;
+}
+table.wp-list-table.funnels .gh-flow-steps {
+  margin-top: 6px;
+}
+table.wp-list-table.funnels .gh-flow-warning {
+  margin-right: 4px;
+  cursor: default;
+}
+table.wp-list-table.funnels .gh-flow-meta {
+  color: var(--gh-dark-50);
+  font-size: 12px;
+  line-height: 1.5;
 }
 
 table.wp-list-table th#from_user {

@@ -294,14 +294,19 @@ class Scripts {
 
 		wp_set_script_translations( 'groundhogg-admin-campaigns', 'groundhogg', GROUNDHOGG_PATH . 'languages' );
 
-		// the emails list's used in panel
+		// the emails list's used in panel and quick edit
 		wp_register_script( 'groundhogg-admin-emails-list', GROUNDHOGG_ASSETS_URL . 'js/admin/emails/emails-list' . $dot_min . '.js', [
-			'groundhogg-admin-element',
-			'groundhogg-make-el',
-			'wp-i18n',
+			'groundhogg-admin-sidebar-editor',
 		], GROUNDHOGG_VERSION, true );
 
 		wp_set_script_translations( 'groundhogg-admin-emails-list', 'groundhogg', GROUNDHOGG_PATH . 'languages' );
+
+		// the flows list's quick edit
+		wp_register_script( 'groundhogg-admin-flows-list', GROUNDHOGG_ASSETS_URL . 'js/admin/funnels/flows-list' . $dot_min . '.js', [
+			'groundhogg-admin-sidebar-editor',
+		], GROUNDHOGG_VERSION, true );
+
+		wp_set_script_translations( 'groundhogg-admin-flows-list', 'groundhogg', GROUNDHOGG_PATH . 'languages' );
 
 		wp_register_script( 'groundhogg-admin-components', GROUNDHOGG_ASSETS_URL . 'js/admin/components' . $dot_min . '.js', [
 			'groundhogg-admin-element',
