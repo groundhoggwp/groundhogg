@@ -361,11 +361,16 @@ A "Versions" panel in Email Settings, hidden on templates and global blocks:
   rather than as tabs, which would mean the editor holding several emails at once.
 
 Variations aren't rows of their own in the emails list (`admin/emails/emails-table.php`).
-The list's columns are Email (the title, with the subject and sender under it),
+The list's columns are Email (the title, with the subject and sender under it; the
+sender links to `?from_profile=<key>` in the same view, which the list's request
+query turns into a filter),
 Versions, Campaigns, Used in and Updated (with the author under it). Used in counts
 the flows with a committed send email step for it and its broadcasts that aren't
 cancelled; clicking it opens a MakeEl `Sidebar` (`assets/js/admin/emails/emails-list.js`)
-with a link to each step and the newest 20 broadcasts. Versions is
+with a link to each step and the newest 20 broadcasts. The quick edit and the Edit
+bulk action (a `SidebarEditor` that changes the sender and type of the checked emails
+and adds them to or takes them out of campaigns, `ajax_save_email_bulk_edit()`) leave
+a version's type alone: it's its email's. Versions is
 there when the site is in more than one language or some email has variations, and
 left out of the template and global block views. It holds:
 

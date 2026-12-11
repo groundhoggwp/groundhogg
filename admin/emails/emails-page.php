@@ -154,7 +154,12 @@ class Emails_Page extends Admin_Page {
 			wp_enqueue_script( 'groundhogg-admin-filter-emails' );
 			wp_enqueue_script( 'groundhogg-admin-emails-list' );
 
-			// the quick edit
+			// the bulk edit's sender picker
+			wp_localize_script( 'groundhogg-admin-emails-list', 'GroundhoggEmailsList', [
+				'senders' => $this->get_sender_options(),
+			] );
+
+			// the quick edit and bulk edit
 			wp_enqueue_style( 'groundhogg-admin-sidebar-editor' );
 		}
 
@@ -527,6 +532,113 @@ class Emails_Page extends Admin_Page {
 	protected function add_ajax_actions() {
 		add_action( 'wp_ajax_groundhogg_email_quick_edit', [ $this, 'ajax_email_quick_edit' ] );
 		add_action( 'wp_ajax_groundhogg_save_email_quick_edit', [ $this, 'ajax_save_email_quick_edit' ] );
+		add_action( 'wp_ajax_groundhogg_save_email_bulk_edit', [ $this, 'ajax_save_email_bulk_edit' ] );
+	}
+
+	/**
+	 * The sender profiles, for the quick edit's and bulk edit's sender pickers
+	 *
+	 * @return array[] [ value, text ]
+	 */
+	protected function get_sender_options(): array {
+
+		$senders = [];
+
+		foreach ( get_sender_profiles() as $key => $profile ) {
+			$senders[] = [
+				'value' => $key,
+				'text'  => $profile['display'],
+			];
+		}
+
+		return $senders;
+	}
+
+	/**
+	 * Save the bulk edit beside the emails table: change the sender and type of the picked emails, and add them to
+	 * or take them out of campaigns. What's left empty isn't changed.
+	 *
+	 * @return void
+	 */
+	public function ajax_save_email_bulk_edit() {
+
+		if ( ! verify_admin_ajax_nonce() || ! current_user_can( 'edit_emails' ) ) {
+			$this->wp_die_no_access();
+		}
+
+		$from_profile = sanitize_text_field( get_post_var( 'from_profile' ) );
+		$from_profile = isset( get_sender_profiles()[ $from_profile ] ) ? $from_profile : '';
+
+		$message_type = get_post_var( 'message_type' );
+		$message_type = in_array( $message_type, [ Groundhogg_Email_Services::MARKETING, Groundhogg_Email_Services::TRANSACTIONAL ], true ) ? $message_type : '';
+
+		$add_campaigns = array_filter( map_to_class( wp_parse_id_list( get_post_var( 'add_campaigns' ) ), Campaign::class ), function ( Campaign $campaign ) {
+			return $campaign->exists();
+		} );
+
+		$remove_campaigns = map_to_class( wp_parse_id_list( get_post_var( 'remove_campaigns' ) ), Campaign::class );
+
+		if ( ! $from_profile && ! $message_type && empty( $add_campaigns ) && empty( $remove_campaigns ) ) {
+			wp_send_json_error( [ 'message' => __( 'Pick something to change.', 'groundhogg' ) ] );
+		}
+
+		if ( ! class_exists( Emails_Table::class ) ) {
+			include_once __DIR__ . '/emails-table.php';
+		}
+
+		$table   = new Emails_Table();
+		$updated = 0;
+		$skipped = [];
+		$rows    = [];
+
+		foreach ( wp_parse_id_list( get_post_var( 'emails' ) ) as $id ) {
+
+			$email = new Email( $id );
+
+			// global blocks are put in other emails, they aren't sent on their own
+			if ( ! $email->exists() || $email->get_message_type() === 'global_block' ) {
+				continue;
+			}
+
+			// someone has it open in the email editor, which would save over the changes
+			if ( check_lock( $email ) ) {
+				$skipped[] = $email->get_title();
+				continue;
+			}
+
+			$data = [];
+
+			if ( $from_profile ) {
+				$data['from_profile'] = $from_profile;
+			}
+
+			// a version's type is its email's
+			if ( $message_type && ! $email->get_parent_id() ) {
+				$data['message_type'] = $message_type;
+			}
+
+			if ( ! empty( $data ) ) {
+				$data['last_updated'] = current_time( 'mysql' );
+				$email->update( $data );
+			}
+
+			foreach ( $add_campaigns as $campaign ) {
+				$email->create_relationship( $campaign );
+			}
+
+			foreach ( $remove_campaigns as $campaign ) {
+				$email->delete_relationship( $campaign );
+			}
+
+			$updated ++;
+			$rows[ $email->get_id() ] = $table->get_row_html( new Email( $email->get_id() ) );
+		}
+
+		wp_send_json_success( [
+			'updated' => $updated,
+			'skipped' => $skipped,
+			'rows'    => $rows,
+		] );
 	}
 
 	/**
@@ -566,14 +678,7 @@ class Emails_Page extends Admin_Page {
 			include_once __DIR__ . '/emails-table.php';
 		}
 
-		$senders = [];
-
-		foreach ( get_sender_profiles() as $key => $profile ) {
-			$senders[] = [
-				'value' => $key,
-				'text'  => $profile['display'],
-			];
-		}
+		$senders = $this->get_sender_options();
 
 		return [
 			'ID'           => $email->get_id(),

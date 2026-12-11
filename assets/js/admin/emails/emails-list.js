@@ -254,4 +254,220 @@
     },
   })
 
+  /**
+   * Bulk edit the emails checked in the table: their sender and type, and the campaigns they're in. What's left
+   * empty isn't changed.
+   */
+  const { dialog } = Groundhogg.element
+
+  // the emails checked when the bulk edit was opened
+  let bulkIds = []
+
+  // the senders, with a first option that leaves each email's as it is
+  const senderOptions = () => [
+    {
+      value: '',
+      text : __('No change', 'groundhogg'),
+    },
+    // like Jane <jane@example.com>, which would be read as a tag
+    ...( window.GroundhoggEmailsList?.senders ?? [] ).map(({
+      value,
+      text,
+    }) => ( {
+      value,
+      text: escHTML(text),
+    } )),
+  ]
+
+  /**
+   * Picks campaigns that exist, for taking emails out of them
+   */
+  const ExistingCampaignsPicker = (id, onChange) => MakeEl.ItemPicker({
+    id,
+    noneSelected: __('Pick a campaign...', 'groundhogg'),
+    selected    : [],
+    fetchOptions: async search => ( await Groundhogg.stores.campaigns.fetchItems({
+      search,
+      limit: 20,
+    }) ).map(({
+      ID,
+      data,
+    }) => ( {
+      id  : ID,
+      text: data.name,
+    } )),
+    onChange    : items => onChange(items.map(item => item.id)),
+  })
+
+  const emailBulkEdit = SidebarEditor({
+    id         : 'email-bulk',
+    label      : __('Bulk edit emails', 'groundhogg'),
+    rows       : false,
+    urlParam   : null,
+    load       : () => ( {
+      ID   : 0,
+      count: bulkIds.length,
+    } ),
+    draft      : () => ( {
+      from_profile    : '',
+      message_type    : '',
+      add_campaigns   : [],
+      remove_campaigns: [],
+    } ),
+    title      : ({ item }) => Span({
+      style: {
+        fontSize  : '16px',
+        fontWeight: 600,
+      },
+    }, escHTML(sprintf(
+      // translators: %s: how many emails are being edited
+      _n('Edit %s email', 'Edit %s emails', item.count, 'groundhogg'), item.count.toLocaleString()))),
+    panels     : ({
+      draft,
+      changed,
+    }) => [
+      Panel({
+        id   : 'email-bulk-edit-details',
+        title: __('Details', 'groundhogg'),
+      }, [
+        Field(__('Send from', 'groundhogg'), Select({
+          id       : 'email-bulk-edit-from',
+          className: 'full-width',
+          options  : senderOptions(),
+          selected : draft.from_profile,
+          onChange : e => {
+            draft.from_profile = e.target.value
+            changed()
+          },
+        })),
+        Field(__('Type', 'groundhogg'), Select({
+          id       : 'email-bulk-edit-message-type',
+          className: 'full-width',
+          options  : {
+            ''           : __('No change', 'groundhogg'),
+            marketing    : __('Marketing', 'groundhogg'),
+            transactional: __('Transactional', 'groundhogg'),
+          },
+          selected : draft.message_type,
+          onChange : e => {
+            draft.message_type = e.target.value
+            changed()
+          },
+        }), __('Marketing emails are only sent to contacts who can be marketed to. Transactional emails are sent anyway, so keep them for things like receipts.', 'groundhogg')),
+      ]),
+      Panel({
+        id   : 'email-bulk-edit-campaigns',
+        title: __('Campaigns', 'groundhogg'),
+      }, [
+        Field(__('Add to campaigns', 'groundhogg'), CampaignsPicker('email-bulk-edit-add-campaigns', [], ids => {
+          draft.add_campaigns = ids
+          changed()
+        })),
+        Field(__('Remove from campaigns', 'groundhogg'), ExistingCampaignsPicker('email-bulk-edit-remove-campaigns', ids => {
+          draft.remove_campaigns = ids
+          changed()
+        })),
+      ]),
+    ],
+    save       : async ({
+      item,
+      draft,
+    }) => {
+
+      const result = await request({
+        action          : 'groundhogg_save_email_bulk_edit',
+        emails          : bulkIds.join(','),
+        view            : view(),
+        from_profile    : draft.from_profile,
+        message_type    : draft.message_type,
+        add_campaigns   : draft.add_campaigns.join(','),
+        remove_campaigns: draft.remove_campaigns.join(','),
+      })
+
+      // the rows show what changed, unchecked. The quick edit's editor is the one that knows the table's rows.
+      Object.entries(result.rows).forEach(([id, html]) => Groundhogg.emailQuickEdit.replaceRow(id, html))
+      document.querySelectorAll('#bulk-action-selector-top, #bulk-action-selector-bottom').forEach(select => select.value = '-1')
+      document.querySelectorAll('#cb-select-all-1, #cb-select-all-2').forEach(checkbox => checkbox.checked = false)
+
+      dialog({
+        // translators: %s: how many emails were changed
+        message: sprintf(_n('%s email updated.', '%s emails updated.', result.updated, 'groundhogg'), result.updated.toLocaleString()),
+      })
+
+      // they would save over the changes when the editor saves
+      if (result.skipped.length) {
+        dialog({
+          type   : 'error',
+          // translators: %s: the titles of the emails that weren't changed
+          message: escHTML(sprintf(__('Not changed, because they\'re open in the email editor: %s', 'groundhogg'), result.skipped.join(', '))),
+        })
+      }
+
+      emailBulkEdit.close()
+
+      return item
+    },
+    messages   : {
+      // the save says how many were changed
+      saved  : '',
+      discard: __('You have unsaved changes to these emails. Discard them?', 'groundhogg'),
+    },
+  })
+
+  /**
+   * Open the bulk edit instead of posting the table's form, when Edit is the bulk action
+   */
+  document.addEventListener('click', e => {
+
+    const apply = e.target.closest('#doaction, #doaction2')
+
+    if (!apply) {
+      return
+    }
+
+    const select = document.getElementById(apply.id === 'doaction' ? 'bulk-action-selector-top' : 'bulk-action-selector-bottom')
+
+    if (!select || select.value !== 'bulk_edit') {
+      return
+    }
+
+    e.preventDefault()
+
+    bulkIds = [...document.querySelectorAll('#the-list input[name="email[]"]:checked')].map(checkbox => parseInt(checkbox.value))
+
+    if (!bulkIds.length) {
+      dialog({
+        type   : 'error',
+        message: __('Check the emails to edit first.', 'groundhogg'),
+      })
+      return
+    }
+
+    // a quick edit and the bulk edit open in the same place, so one closes the other
+    const quickEdit = Groundhogg.emailQuickEdit.current()
+
+    if (quickEdit && quickEdit.dirty) {
+      dialog({
+        type   : 'error',
+        message: __('Save or discard the changes in the quick edit first.', 'groundhogg'),
+      })
+      return
+    }
+
+    Groundhogg.emailQuickEdit.close()
+    emailBulkEdit.open(0, true)
+  })
+
+  // opening a quick edit closes the bulk edit, unless it has changes
+  document.addEventListener('click', e => {
+
+    const bulkEdit = emailBulkEdit.current()
+
+    if (e.target.closest('.quick-edit-email') && bulkEdit && !bulkEdit.dirty) {
+      emailBulkEdit.close()
+    }
+  }, true)
+
+  Groundhogg.emailBulkEdit = emailBulkEdit
+
 } )()

@@ -17,6 +17,7 @@ use function Groundhogg\get_db;
 use function Groundhogg\get_default_from_email;
 use function Groundhogg\get_default_from_name;
 use function Groundhogg\get_request_uri;
+use function Groundhogg\get_sender_profiles;
 use function Groundhogg\html;
 use function Groundhogg\row_item_locked_text;
 use function Groundhogg\scheduled_time_column;
@@ -373,9 +374,22 @@ class Emails_Table extends Table {
 		if ( $email->get_message_type() !== 'global_block' ) {
 			$profile = $email->get_from_profile();
 
-			$html .= html()->e( 'div', [ 'class' => 'gh-email-meta' ], esc_html( $email->get_subject_line() ) );
+			// a profile that's gone, like a user's who isn't an owner anymore, is sent from the default one
+			$profile_key = key_exists( $email->from_profile, get_sender_profiles() ) ? $email->from_profile : 'default';
+
+			// the sender filters the list to the emails sent from them, in the same view
+			$from = html()->e( 'a', [
+				'href' => add_query_arg( array_filter( [
+					'view'         => $this->get_view(),
+					'from_profile' => $profile_key,
+				] ), $this->get_page_url() ),
+			], esc_html( $profile['display'] ) );
+
+			$subject = trim( $email->get_subject_line() );
+			// like an inbox shows it
+			$html .= html()->e( 'div', [ 'class' => 'gh-email-meta' ], $subject !== '' ? esc_html( $subject ) : esc_html__( '(no subject)', 'groundhogg' ) );
 			/* translators: %s: who the email is from, like Jane Doe <jane@example.com> */
-			$html .= html()->e( 'div', [ 'class' => 'gh-email-meta' ], esc_html( sprintf( __( 'From %s', 'groundhogg' ), $profile['display'] ) ) );
+			$html .= html()->e( 'div', [ 'class' => 'gh-email-meta' ], sprintf( esc_html__( 'From %s', 'groundhogg' ), $from ) );
 		}
 
 		// Variations aren't listed on their own, they're opened from their email. They're in the versions column, or
@@ -719,9 +733,9 @@ class Emails_Table extends Table {
 
 		switch ( $this->get_view() ) {
 			default:
-				$actions['add_campaigns']    = _x( 'Add to campaign', 'List table bulk action', 'groundhogg' );
-				$actions['remove_campaigns'] = _x( 'Remove from campaign', 'List table bulk action', 'groundhogg' );
-				$actions['trash'] = _x( 'Trash', 'List table bulk action', 'groundhogg' );
+				// opens the bulk edit beside the table, which adds to and removes from campaigns too
+				$actions['bulk_edit'] = _x( 'Edit', 'List table bulk action', 'groundhogg' );
+				$actions['trash']     = _x( 'Trash', 'List table bulk action', 'groundhogg' );
 				break;
 			case 'trash':
 				$actions['delete']  = _x( 'Delete Permanently', 'List table bulk action', 'groundhogg' );

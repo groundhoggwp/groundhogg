@@ -336,8 +336,9 @@ You can report security bugs through the Patchstack Vulnerability Disclosure Pro
 
 = 4.14.1 (2026-12-11) =
 * ADDED Quick edit from the emails and flows lists. A side panel changes an email's title, status, subject, preview text, sender, type and campaigns, or a flow's title, status, description and campaigns, and can create new campaigns.
+* ADDED Bulk edit emails. The Edit bulk action opens a side panel that changes the sender and type of the checked emails, and adds them to or removes them from campaigns. It replaces the Add to campaign and Remove from campaign bulk actions.
 * TWEAKED More compact emails and flows lists.
- * Emails show their subject and sender under the title, and flows show their steps. The author is under the date it was updated.
+ * Emails show their subject and sender under the title, and flows show their steps. The author is under the date it was updated. Clicking an email's sender lists the emails sent from it.
  * A Used in column counts the flows and broadcasts that send an email. Clicking it opens a panel with a link to each step that sends it and to its broadcasts.
  * A Versions column shows an email's versions, instead of listing their titles under the email's. It has a code for each language, linked to the email's version in it, and on a site in more than one language, for each language without one too. An A/B test has a letter for each version, showing its share of the test, or which one won. Versions for other audiences are listed by title. An icon marks each kind.
  * A Stats column shows how many contacts are in a flow, were added and converted, and when the last one entered.
