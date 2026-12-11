@@ -340,6 +340,7 @@ You can report security bugs through the Patchstack Vulnerability Disclosure Pro
  * The email editor's Variations panel is now called Versions, and its messages say version throughout.
  * A Used in column counts the flows and broadcasts that send the email. Clicking it opens a panel with a link to each step that sends it and to its broadcasts.
  * A Versions column shows an email's versions, instead of listing their titles under the email's. It has a code for each language, linked to the email's version in it, and on a site in more than one language, for each language without one too. An A/B test has a letter for each version, showing its share of the test, or which one won. Versions for other audiences are listed by title. An icon marks each kind.
+* TWEAKED Custom fields can't be named after one of a contact's own fields, like `email` or `owner_id`.
 * FIXED With WPML or Polylang, the posts in an email's language version were in whatever language the site was being browsed in, not the version's language.
  * A version lists the newest posts in its language, and posts picked in a block or the `{posts}` merge tag are swapped for their translations. A picked post without a translation still shows.
  * Emails that aren't a language version list the posts in the site's default language.
@@ -347,6 +348,8 @@ You can report security bugs through the Patchstack Vulnerability Disclosure Pro
 * FIXED With WPSubscription active, the pagination of lists like Emails and Contacts sat in the middle of the page instead of on the right.
 * FIXED Updating an activity through the REST API, or from an add-on, stopped with a fatal error.
 * SECURITY Hardened how merge tags are replaced in post content, through the `[ghr]` shortcode or blocks with merge tags turned on. Credit: btmc, via Patchstack.
+* SECURITY Hardened auto-login links. Links in emails sent before this update take the contact to the login page instead. Credit: Wordfence PRISM, via Wordfence.
+* SECURITY Hardened the permission checks for deleting a contact's files. Credit: Wordfence PRISM, via Wordfence.
 
 = 4.14 (2026-12-08) =
 * ADDED Translate emails with WPML: send an email to WPML from the Variations panel to translate it in Translation Management, then "Get from WPML" brings the translations into its language versions. Needs WPML String Translation.
