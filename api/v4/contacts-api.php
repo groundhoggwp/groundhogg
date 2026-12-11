@@ -896,6 +896,10 @@ class Contacts_Api extends Base_Object_Api {
 			return self::ERROR_CONTACT_NOT_FOUND();
 		}
 
+		if ( ! current_user_can( 'edit_contact', $contact ) ) {
+			return self::ERROR_INVALID_PERMISSIONS_CANT_EDIT();
+		}
+
 		$files_to_delete = $request->get_json_params();
 
 		if ( empty( $files_to_delete ) ) {

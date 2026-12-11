@@ -869,6 +869,10 @@ class Contacts_Page extends Admin_Page {
 			return new WP_Error( 'error', 'The given contact does not exist.' );
 		}
 
+		if ( ! current_user_can( 'edit_contact', $contact ) ) {
+			$this->wp_die_no_access();
+		}
+
 		$folders = $contact->get_uploads_folder();
 		$path    = $folders['path'];
 
