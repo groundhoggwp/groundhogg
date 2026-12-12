@@ -611,6 +611,14 @@ body.groundhogg-admin-page[class*="gh-theme-"] .pill.dark {
   color: var(--ght-bg);
 }
 
+/* A tag's name in the tags table takes the primary column's 16px, so a long name wrapped into a big stadium. A 12px
+   radius is still round on one line and a rounded box on two. Other list-table pills have their own size. */
+body.groundhogg-admin-page[class*="gh-theme-"] .wp-list-table .pill.tag {
+  font-size: 14px;
+  line-height: 1.4;
+  border-radius: 12px;
+}
+
 /* Scrollbars */
 body.groundhogg-admin-page[class*="gh-theme-"] * {
   scrollbar-color: var(--ght-border-strong) transparent;
