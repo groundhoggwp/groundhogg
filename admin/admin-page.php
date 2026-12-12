@@ -592,7 +592,7 @@ abstract class Admin_Page extends Supports_Errors {
 	        <?php html()->hidden_GET_inputs( true ); ?>
 	        <?php $this->table_filters_input(); ?>
             <input type="hidden" name="page" value="<?php echo esc_attr( get_request_var( 'page' ) ); ?>">
-            <div style="float: right" class="gh-input-group">
+            <div style="float: right" class="gh-input-group space-below-10">
                 <button type="submit" id="search-submit"
                         class="gh-button primary small"><?php esc_html_e( 'Search', 'groundhogg' ); ?></button>
             </div>
