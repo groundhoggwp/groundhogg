@@ -149,8 +149,6 @@ class Emails_Page extends Admin_Page {
 						]
 					]
 				],
-				// the sender filter shows these
-				'senderOptions' => $this->get_sender_options(),
 				// the columns the list links to, like the sender under an email's title
 				'columnVars'    => [
 					'from_profile' => function ( $profiles ) {
@@ -159,13 +157,20 @@ class Emails_Page extends Admin_Page {
 							'profiles' => array_map( 'sanitize_text_field', array_filter( (array) $profiles, 'is_scalar' ) ),
 						];
 					},
+					// the sender filter replaced the from user filter
 					'from_user'    => function ( $users ) {
-						return [ 'type' => 'from_user', 'users' => wp_parse_id_list( $users ) ];
+						return self::sender_filter_for_users( $users );
 					},
 					'author'       => function ( $users ) {
 						return [ 'type' => 'author', 'users' => wp_parse_id_list( $users ) ];
 					},
 					'related'      => [ self::class, 'related_campaign_filter' ],
+				],
+				// old links and bookmarks with the from user filter show the sender filter
+				'legacyFilters' => [
+					'from_user' => function ( $filter ) {
+						return self::sender_filter_for_users( $filter['users'] ?? [] );
+					},
 				],
 			] );
 
@@ -570,6 +575,22 @@ class Emails_Page extends Admin_Page {
 		}
 
 		return $senders;
+	}
+
+	/**
+	 * The sender filter for the users of the old from user filter: each user's own profile, and the contact owner for 0
+	 *
+	 * @param mixed $users user IDs
+	 *
+	 * @return array the from_profile filter
+	 */
+	public static function sender_filter_for_users( $users ): array {
+		return [
+			'type'     => 'from_profile',
+			'profiles' => array_map( function ( $user_id ) {
+				return $user_id ? "user-$user_id" : 'owner';
+			}, wp_parse_id_list( $users ) ),
+		];
 	}
 
 	/**

@@ -625,6 +625,7 @@ abstract class Admin_Page extends Supports_Errors {
 	 * - selectColumns: [ column => [ label, [ value => label ] ] ]
 	 * - dateColumns, futureDateColumns, pastDateColumns: [ column => label ]
 	 * - columnVars: [ var => callable( $value, array $query ) ], see get_column_var_filters()
+	 * - legacyFilters: [ type => callable( array $filter ) ], the filter that replaced a filter of that type
 	 *
 	 * @param array $config
 	 *
@@ -650,6 +651,31 @@ abstract class Admin_Page extends Supports_Errors {
 		$config  = array_merge( $configDefaults, $config );
 		$filters = $config['filters'];
 
+		// a filter that was replaced by another, from an old link or bookmark, shows as the new one
+		$legacy_filters  = $config['legacyFilters'] ?? [];
+		$replaced_legacy = false;
+
+		unset( $config['legacyFilters'] );
+
+		if ( ! empty( $legacy_filters ) ) {
+			$filters = array_map( function ( $group ) use ( $legacy_filters, &$replaced_legacy ) {
+				return array_map( function ( $filter ) use ( $legacy_filters, &$replaced_legacy ) {
+
+					$type = $filter['type'] ?? '';
+
+					if ( ! isset( $legacy_filters[ $type ] ) || ! is_callable( $legacy_filters[ $type ] ) ) {
+						return $filter;
+					}
+
+					$replaced_legacy = true;
+
+					return call_user_func( $legacy_filters[ $type ], $filter );
+				}, $group );
+			}, $filters );
+
+			$filters = Filters::sanitize( $filters );
+		}
+
 		// a link to the table filtered by a column, like from_profile=default, shows that as a filter
 		[ $column_filters, $column_vars ] = $this->get_column_var_filters( $config );
 
@@ -665,6 +691,8 @@ abstract class Admin_Page extends Supports_Errors {
 		$config['filters'] = $filters;
 		// the JS takes these out of the search form, the filters have them now
 		$config['columnVars'] = $column_vars;
+		// the search form submits the filters as they are here, not as they were in the URL
+		$config['rewriteFilters'] = ! empty( $column_vars ) || $replaced_legacy;
 
 		wp_add_inline_script( 'groundhogg-admin-filters', 'var GroundhoggTableFilters = ' . wp_json_encode( $config ), 'before' );
 	}

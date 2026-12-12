@@ -1818,6 +1818,7 @@
       id = '',
       filters = [],
       columnVars = [],
+      rewriteFilters = false,
       ...TableFilterConfig
     } = GroundhoggTableFilters
 
@@ -1830,8 +1831,9 @@
     $(() => {
 
       // column vars from the URL, like from_profile, are in the filters now, so the search form submits them as
-      // filters and not as the var too, which would keep filtering by it after its filter is taken off
-      if (columnVars.length) {
+      // filters and not as the var too, which would keep filtering by it after its filter is taken off. A replaced
+      // filter from the URL, like from_user, is submitted as the filter that replaced it.
+      if (rewriteFilters || columnVars.length) {
         document.querySelectorAll('form.search-form').forEach(form => {
           form.querySelectorAll('input[type="hidden"]').forEach(input => {
             if (columnVars.includes(input.name)) {

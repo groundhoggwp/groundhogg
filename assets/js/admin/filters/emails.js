@@ -27,31 +27,21 @@
   // a user who isn't an owner anymore, or never was like some authors, is #ID
   const userText = (user_id, field) => getOwner(user_id)?.data[field] ?? `#${ user_id }`
 
-  const OwnerPicker = (userIds, updateFilter) => ItemPicker({
+  const AuthorPicker = (userIds, updateFilter) => ItemPicker({
     id: `select-users`,
     noneSelected: __('Select a user...', 'groundhogg'),
-    selected: userIds.map(user_id => {
-
-      if (user_id == 0) {
-        return { id: 0, text: __('The contact owner', 'groundhogg') }
-      }
-
-      return { id: user_id, text: userText(user_id, 'user_email') }
-    }),
+    selected: userIds.map(user_id => ( { id: user_id, text: userText(user_id, 'display_name') } )),
     multiple: true,
     style: {
       flexGrow: 1,
     },
-    isValidSelection: id => id === 0 || getOwner(id),
+    isValidSelection: id => getOwner(id),
     fetchOptions: (search) => {
-      search = new RegExp(search, 'i')
+      search = search.toLowerCase()
 
-      let options = [
-        ...Groundhogg.filters.owners.map(u => ( { id: u.ID, text: u.data.display_name } )),
-        { id: 0, text: __('The contact owner', 'groundhogg') },
-      ].filter(({ text }) => text.match(search))
-
-      return Promise.resolve(options)
+      return Promise.resolve(Groundhogg.filters.owners.
+        map(u => ( { id: u.ID, text: u.data.display_name } )).
+        filter(({ text }) => text.toLowerCase().includes(search)))
     },
     onChange: items => {
       updateFilter({
@@ -60,8 +50,9 @@
     },
   })
 
-  // the sender profiles, [ { value, text } ], from the emails list
-  const senderOptions = () => window.GroundhoggTableFilters?.senderOptions ?? []
+  // the sender profiles, [ { value, text } ]
+  const senderOptions = () => Object.entries(Groundhogg.filters.sender_profiles ?? {}).
+    map(([value, { display }]) => ( { value, text: display } ))
 
   const senderText = profile => senderOptions().find(({ value }) => value === profile)?.text ?? profile
 
@@ -82,7 +73,8 @@
         ItemPicker({
           id          : `select-senders`,
           noneSelected: __('Select a sender...', 'groundhogg'),
-          selected    : profiles.map(profile => ( { id: profile, text: senderText(profile) } )),
+          // the picker renders text as HTML, so escape the <email> part
+          selected    : profiles.map(profile => ( { id: profile, text: specialChars(senderText(profile)) } )),
           multiple    : true,
           style       : {
             flexGrow: 1,
@@ -92,33 +84,12 @@
             search = search.toLowerCase()
             return senderOptions().
               filter(({ text }) => text.toLowerCase().includes(search)).
-              map(({ value, text }) => ( { id: value, text } ))
+              map(({ value, text }) => ( { id: value, text: specialChars(text) } ))
           },
           onChange    : items => updateFilter({
             profiles: items.map(({ id }) => id),
           }),
         }),
-      ]),
-    }))
-
-    Registry.registerFilter(createFilter('from_user', 'From User', group, {
-      display: ({ users = [] }) => {
-
-        if (!users.length) {
-          return 'Any user'
-        }
-
-        return sprintf('From %s', orList(users.map(user_id => {
-
-          if (user_id == 0) {
-            return bold(__('The contact owner', 'groundhogg'))
-          }
-
-          return bold(userText(user_id, 'user_email'))
-        })))
-      },
-      edit: ({ users = [], updateFilter }) => Fragment([
-        OwnerPicker(users, updateFilter),
       ]),
     }))
 
@@ -132,18 +103,19 @@
         return sprintf('Author is %s', orList(users.map(user_id => bold(userText(user_id, 'display_name')))))
       },
       edit: ({ users = [], updateFilter }) => Fragment([
-        OwnerPicker(users, updateFilter),
+        AuthorPicker(users, updateFilter),
       ]),
     }))
 
-    Registry.registerFilter(createFilter('funnel', 'Flow', group, {
+    Registry.registerFilter(createFilter('funnel', __('Used in flow', 'groundhogg'), group, {
       display: ({ funnel_id = false }) => {
 
         if (!funnel_id) {
-          return 'Any flow'
+          return __('Used in any flow', 'groundhogg')
         }
 
-        return sprintf('In flow %s', bold( FunnelsStore.get(funnel_id).data.title ) )
+        /* translators: %s: the flow's title */
+        return sprintf(__('Used in flow %s', 'groundhogg'), bold(specialChars(FunnelsStore.get(funnel_id)?.data.title ?? `#${ funnel_id }`)))
       },
       edit: ({ funnel_id = false, updateFilter }) => Fragment([
         ItemPicker({
@@ -220,14 +192,13 @@
       },
     }))
 
-    Registry.registerFilter(Groundhogg.filters.createPastDateFilter('sent', 'Sent', group, {
-      display: () => 'Sent at least once',
-    } ) )
+    // shows as the name and the date range, like "Was sent in the last 7 days"
+    Registry.registerFilter(Groundhogg.filters.createPastDateFilter('sent', __('Was sent', 'groundhogg'), group, {} ) )
 
-    Registry.registerFilter(createFilter('unused', 'Unused', group, {
-      display: () => 'Unused in any flows, broadcasts, and has not been sent in the last 6 months',
+    Registry.registerFilter(createFilter('unused', __('Is unused', 'groundhogg'), group, {
+      display: () => __('Is unused: not in a flow or broadcast, and not sent in the last 6 months', 'groundhogg'),
       edit: () => Fragment([
-        'This filter has no settings.'
+        __('Emails that aren\'t in a flow or broadcast, and haven\'t been sent in the last 6 months.', 'groundhogg'),
       ])
     } ) )
   }
