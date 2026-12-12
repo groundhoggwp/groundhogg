@@ -219,7 +219,7 @@ class Main_Roles extends Roles {
 				}
 
 				break;
-			case 'view_email';
+			case 'view_email':
 				$caps = [ 'view_emails' ];
 
 				if ( is_template_site() && doing_rest() ){

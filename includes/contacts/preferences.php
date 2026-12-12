@@ -314,9 +314,9 @@ class Preferences {
 				return true;
 			case self::CONFIRMED:
 				return true;
-			case self::SPAM;
-			case self::COMPLAINED;
-			case self::HARD_BOUNCE;
+			case self::SPAM:
+			case self::COMPLAINED:
+			case self::HARD_BOUNCE:
 			case self::UNSUBSCRIBED:
 			case self::BLOCKED:
 				return false;

@@ -231,7 +231,7 @@ class Submission_Handler extends Supports_Errors {
 					}
 
 					break;
-				case 'birthday';
+				case 'birthday':
 
 					$parts = [
 						'year',

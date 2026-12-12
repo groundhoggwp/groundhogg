@@ -258,11 +258,11 @@ class Event extends Base_Object {
 		}
 
 		switch ( $this->get_event_type() ) {
-			case Event::FUNNEL;
+			case Event::FUNNEL:
 				return new Email( absint( $this->get_step()->get_meta( 'email_id' ) ) );
-			case Event::EMAIL_NOTIFICATION;
+			case Event::EMAIL_NOTIFICATION:
 				return new Email( $this->get_step()->get_id() );
-			case Event::BROADCAST;
+			case Event::BROADCAST:
 				return new Email( $this->get_step()->get_object_id() );
 		}
 

@@ -156,7 +156,7 @@ class Big_File_Uploader {
 		$file_path = $this->get_file_path();
 
 		switch ( $location ) {
-			case 'imports';
+			case 'imports':
 				$url = admin_page_url( 'gh_tools', [
 					'action' => 'map',
 					'tab'    => 'import',
