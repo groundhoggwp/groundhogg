@@ -17,11 +17,15 @@
     bold,
     orList,
     andList,
+    specialChars,
   } = Groundhogg.element
 
   const {
     getOwner,
   } = Groundhogg.user
+
+  // a user who isn't an owner anymore, or never was like some authors, is #ID
+  const userText = (user_id, field) => getOwner(user_id)?.data[field] ?? `#${ user_id }`
 
   const OwnerPicker = (userIds, updateFilter) => ItemPicker({
     id: `select-users`,
@@ -32,7 +36,7 @@
         return { id: 0, text: __('The contact owner', 'groundhogg') }
       }
 
-      return { id: user_id, text: getOwner(user_id).data.user_email }
+      return { id: user_id, text: userText(user_id, 'user_email') }
     }),
     multiple: true,
     style: {
@@ -56,7 +60,46 @@
     },
   })
 
+  // the sender profiles, [ { value, text } ], from the emails list
+  const senderOptions = () => window.GroundhoggTableFilters?.senderOptions ?? []
+
+  const senderText = profile => senderOptions().find(({ value }) => value === profile)?.text ?? profile
+
   const registerEmailFilters = (Registry, group = 'table') => {
+
+    Registry.registerFilter(createFilter('from_profile', __('Sender', 'groundhogg'), group, {
+      display: ({ profiles = [] }) => {
+
+        if (!profiles.length) {
+          return __('Any sender', 'groundhogg')
+        }
+
+        /* translators: %s: one or more senders, like Jane Doe <jane@example.com> */
+        // the display is Name <email>, which is HTML here
+        return sprintf(__('From %s', 'groundhogg'), orList(profiles.map(profile => bold(specialChars(senderText(profile))))))
+      },
+      edit   : ({ profiles = [], updateFilter }) => Fragment([
+        ItemPicker({
+          id          : `select-senders`,
+          noneSelected: __('Select a sender...', 'groundhogg'),
+          selected    : profiles.map(profile => ( { id: profile, text: senderText(profile) } )),
+          multiple    : true,
+          style       : {
+            flexGrow: 1,
+          },
+          isValidSelection: id => senderOptions().some(({ value }) => value === id),
+          fetchOptions: async search => {
+            search = search.toLowerCase()
+            return senderOptions().
+              filter(({ text }) => text.toLowerCase().includes(search)).
+              map(({ value, text }) => ( { id: value, text } ))
+          },
+          onChange    : items => updateFilter({
+            profiles: items.map(({ id }) => id),
+          }),
+        }),
+      ]),
+    }))
 
     Registry.registerFilter(createFilter('from_user', 'From User', group, {
       display: ({ users = [] }) => {
@@ -71,7 +114,7 @@
             return bold(__('The contact owner', 'groundhogg'))
           }
 
-          return bold(getOwner(user_id).data.user_email)
+          return bold(userText(user_id, 'user_email'))
         })))
       },
       edit: ({ users = [], updateFilter }) => Fragment([
@@ -86,7 +129,7 @@
           return 'Any author'
         }
 
-        return sprintf('Author is %s', orList(users.map(user_id => bold(getOwner(user_id).data.display_name))))
+        return sprintf('Author is %s', orList(users.map(user_id => bold(userText(user_id, 'display_name')))))
       },
       edit: ({ users = [], updateFilter }) => Fragment([
         OwnerPicker(users, updateFilter),

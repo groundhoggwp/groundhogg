@@ -1817,6 +1817,7 @@
     const {
       id = '',
       filters = [],
+      columnVars = [],
       ...TableFilterConfig
     } = GroundhoggTableFilters
 
@@ -1827,6 +1828,24 @@
     GroundhoggTableFilters.FilterRegistry = TableFilterRegistry
 
     $(() => {
+
+      // column vars from the URL, like from_profile, are in the filters now, so the search form submits them as
+      // filters and not as the var too, which would keep filtering by it after its filter is taken off
+      if (columnVars.length) {
+        document.querySelectorAll('form.search-form').forEach(form => {
+          form.querySelectorAll('input[type="hidden"]').forEach(input => {
+            if (columnVars.includes(input.name)) {
+              input.remove()
+            }
+          })
+
+          let input = form.querySelector('input[name="include_filters"]')
+
+          if (input) {
+            input.value = urlEncodeFilters(filters)
+          }
+        })
+      }
 
       let tableFiltersEl = document.getElementById('table-filters')
 

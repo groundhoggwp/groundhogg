@@ -117,8 +117,9 @@
         return sprintf('Flow is %s', FunnelsStore.get(funnel_id).data.title)
       }
 
+      // a step from a link can be one that was deleted since
       return sprintf('Flow is %s and step is %s', bold(FunnelsStore.get(funnel_id).data.title),
-        bold(FunnelsStore.get(funnel_id).steps.find(s => s.ID == step_id).data.step_title))
+        bold(FunnelsStore.get(funnel_id).steps.find(s => s.ID == step_id)?.data.step_title ?? `#${ step_id }`))
     },
     edit   : ({
       funnel_id = false,

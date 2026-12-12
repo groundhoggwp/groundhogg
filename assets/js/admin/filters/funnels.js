@@ -29,10 +29,13 @@
     getOwner,
   } = Groundhogg.user
 
+  // an author who isn't an owner is #ID
+  const userText = (user_id, field) => getOwner(user_id)?.data[field] ?? `#${ user_id }`
+
   const AuthorPicker = (users, updateFilter) => ItemPicker({
     id: `select-users`,
     noneSelected: __('Select a user...', 'groundhogg'),
-    selected: users.map(user_id => ( { id: user_id, text: getOwner(user_id).data.user_email } )),
+    selected: users.map(user_id => ( { id: user_id, text: userText(user_id, 'user_email') } )),
     multiple: true,
     style: {
       flexGrow: 1,
@@ -40,7 +43,7 @@
     fetchOptions: async (search) => {
       search = new RegExp(search, 'i')
 
-      return Groundhogg.authors.map(id => ( { id, text: getOwner(id).data.display_name } )).filter(({ text }) => text.match(search))
+      return Groundhogg.authors.map(id => ( { id, text: userText(id, 'display_name') } )).filter(({ text }) => text.match(search))
     },
     onChange: items => {
       updateFilter({
@@ -56,7 +59,7 @@
         return 'Any author'
       }
 
-      return sprintf('Author is %s', orList(users.map(user_id => bold(getOwner(user_id).data.display_name))))
+      return sprintf('Author is %s', orList(users.map(user_id => bold(userText(user_id, 'display_name')))))
     },
     edit: ({ users = [], updateFilter }) => Fragment([
       AuthorPicker(users, updateFilter),

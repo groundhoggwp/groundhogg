@@ -497,9 +497,13 @@ class Emails_Table extends Table {
 			return esc_html__( 'Unknown', 'groundhogg' );
 		}
 		$from_user = esc_html( $user->display_name );
-		$queryUrl  = admin_url( 'admin.php?page=gh_emails&view=author&author=' . $email->get_author_id() );
+		// in the same view, like the sender under the title
+		$queryUrl = add_query_arg( array_filter( [
+			'view'   => $this->get_view(),
+			'author' => $email->get_author_id(),
+		] ), $this->get_page_url() );
 
-		return "<a href='$queryUrl'>$from_user</a>";
+		return html()->e( 'a', [ 'href' => $queryUrl ], $from_user );
 	}
 
 	/**

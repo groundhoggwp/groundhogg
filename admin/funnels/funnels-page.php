@@ -432,6 +432,13 @@ class Funnels_Page extends Admin_Page {
 						'date_created' => 'Date Created',
 						'last_updated' => 'Last Updated',
 					],
+					// the columns the list links to, the author and campaigns
+					'columnVars'    => [
+						'author'  => function ( $users ) {
+							return [ 'type' => 'author', 'users' => wp_parse_id_list( $users ) ];
+						},
+						'related' => [ self::class, 'related_campaign_filter' ],
+					],
 				] );
 
 				$query = new Table_Query( 'funnels' );

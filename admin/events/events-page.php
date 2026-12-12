@@ -4,6 +4,7 @@ namespace Groundhogg\Admin\Events;
 
 use Exception;
 use Groundhogg\Admin\Tabbed_Admin_Page;
+use Groundhogg\Broadcast;
 use Groundhogg\Classes\Activity;
 use Groundhogg\Classes\Background_Task;
 use Groundhogg\DB\Query\Table_Query;
@@ -12,6 +13,7 @@ use Groundhogg\Email_Logger;
 use Groundhogg\Event;
 use Groundhogg\Pii;
 use Groundhogg\Plugin;
+use Groundhogg\Step;
 use Groundhogg\Utils\Micro_Time_Tracker;
 use Groundhogg_Email_Services;
 use WP_Error;
@@ -83,6 +85,87 @@ class Events_Page extends Tabbed_Admin_Page {
 	public function help() {
 	}
 
+	/**
+	 * The table filters for the columns the events table links to, like ?funnel_id=1&event_type=1 or ?contact_id=1
+	 *
+	 * funnel_id, step_id and event_type are one filter together, the flow or the broadcast, and one of them has it.
+	 *
+	 * @return callable[]
+	 */
+	protected static function event_column_vars(): array {
+
+		// the flow or broadcast filter for funnel_id, step_id and event_type, or null if they don't make one
+		$event_filter = function ( array $query ) {
+
+			$type      = absint( $query['event_type'] ?? 0 );
+			$funnel_id = absint( $query['funnel_id'] ?? 0 );
+			$step_id   = absint( $query['step_id'] ?? 0 );
+
+			// a broadcast event's funnel_id is always Broadcast::FUNNEL_ID and its step_id is the broadcast
+			if ( $type === Event::BROADCAST ) {
+
+				if ( $funnel_id && $funnel_id !== Broadcast::FUNNEL_ID ) {
+					return null;
+				}
+
+				if ( ! $step_id && ! $funnel_id ) {
+					return null; // just the event type
+				}
+
+				return array_filter( [ 'type' => 'broadcast', 'broadcast_id' => $step_id ] );
+			}
+
+			// without the event type, funnel_id 1 could be the broadcasts
+			if ( $type === Event::FUNNEL || ( ! $type && $funnel_id && $funnel_id !== Broadcast::FUNNEL_ID ) ) {
+
+				if ( ! $funnel_id && $step_id ) {
+					$funnel_id = absint( ( new Step( $step_id ) )->get_funnel_id() );
+				}
+
+				if ( ! $funnel_id ) {
+					return null;
+				}
+
+				return array_filter( [ 'type' => 'funnel', 'funnel_id' => $funnel_id, 'step_id' => $step_id ] );
+			}
+
+			return null;
+		};
+
+		return [
+			'contact_id' => function ( $contacts ) {
+				return [ 'type' => 'contacts', 'contacts' => wp_parse_id_list( $contacts ) ];
+			},
+			'funnel_id'  => function ( $funnel_id, $query ) use ( $event_filter ) {
+				return $event_filter( $query );
+			},
+			'step_id'    => function ( $step_id, $query ) use ( $event_filter ) {
+				$filter = $event_filter( $query );
+
+				if ( ! $filter ) {
+					return null;
+				}
+
+				// funnel_id has it
+				return empty( $query['funnel_id'] ) ? $filter : [];
+			},
+			'event_type' => function ( $type, $query ) use ( $event_filter ) {
+
+				// funnel_id or step_id has it
+				if ( $event_filter( $query ) ) {
+					return [];
+				}
+
+				// only the types the event type filter has, like not a test email's
+				if ( ! is_scalar( $type ) || ! in_array( absint( $type ), [ Event::FUNNEL, Event::BROADCAST, Event::EMAIL_NOTIFICATION ], true ) ) {
+					return null;
+				}
+
+				return [ 'type' => 'event_type', 'value' => (string) absint( $type ) ];
+			},
+		];
+	}
+
 	protected function add_additional_actions() {
 	}
 
@@ -137,26 +220,41 @@ class Events_Page extends Tabbed_Admin_Page {
 
 				$status = get_url_var( 'status' );
 
+				// what every status has, the filters for the columns the events link to
+				$event_filters = [
+					'selectColumns' => [
+						'event_type' => [
+							__( 'Event type', 'groundhogg' ),
+							[
+								Event::FUNNEL             => __( 'Flow', 'groundhogg' ),
+								Event::BROADCAST          => __( 'Broadcast', 'groundhogg' ),
+								Event::EMAIL_NOTIFICATION => __( 'Email notification', 'groundhogg' ),
+							]
+						],
+					],
+					'columnVars'    => self::event_column_vars(),
+				];
+
 				switch ( $status ) {
 					default:
 					case 'waiting':
 					case 'paused':
 					case 'pending':
 
-						$this->enqueue_table_filters( [
+						$this->enqueue_table_filters( array_merge( $event_filters, [
 							'futureDateColumns' => [
 								'time' => 'Will complete'
 							],
-						] );
+						] ) );
 
 						break;
 					case 'complete':
 					case 'cancelled':
-						$this->enqueue_table_filters( [
+						$this->enqueue_table_filters( array_merge( $event_filters, [
 							'dateColumns' => [
 								'time' => 'Date completed'
 							]
-						] );
+						] ) );
 
 						break;
 					case 'failed':
@@ -169,17 +267,17 @@ class Events_Page extends Tabbed_Admin_Page {
 						$error_codes = array_filter( wp_list_pluck( $errorCodeQuery->get_results(), 'error_code' ) );
 						$error_codes = array_combine( $error_codes, $error_codes );
 
-						$this->enqueue_table_filters( [
+						$this->enqueue_table_filters( array_merge( $event_filters, [
 							'stringColumns' => [
 								'error_message' => 'Error message',
 							],
 							'dateColumns'   => [
 								'time' => 'Date attempted'
 							],
-							'selectColumns' => [
+							'selectColumns' => array_merge( $event_filters['selectColumns'], [
 								'error_code' => [ 'Error code', $error_codes ]
-							]
-						] );
+							] )
+						] ) );
 
 						break;
 				}

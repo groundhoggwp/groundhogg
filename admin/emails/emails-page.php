@@ -148,7 +148,25 @@ class Emails_Page extends Admin_Page {
 							Groundhogg_Email_Services::TRANSACTIONAL => Groundhogg_Email_Services::message_type_labels(Groundhogg_Email_Services::TRANSACTIONAL),
 						]
 					]
-				]
+				],
+				// the sender filter shows these
+				'senderOptions' => $this->get_sender_options(),
+				// the columns the list links to, like the sender under an email's title
+				'columnVars'    => [
+					'from_profile' => function ( $profiles ) {
+						return [
+							'type'     => 'from_profile',
+							'profiles' => array_map( 'sanitize_text_field', array_filter( (array) $profiles, 'is_scalar' ) ),
+						];
+					},
+					'from_user'    => function ( $users ) {
+						return [ 'type' => 'from_user', 'users' => wp_parse_id_list( $users ) ];
+					},
+					'author'       => function ( $users ) {
+						return [ 'type' => 'author', 'users' => wp_parse_id_list( $users ) ];
+					},
+					'related'      => [ self::class, 'related_campaign_filter' ],
+				],
 			] );
 
 			wp_enqueue_script( 'groundhogg-admin-filter-emails' );
