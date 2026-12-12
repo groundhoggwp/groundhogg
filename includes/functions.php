@@ -5522,8 +5522,108 @@ function permissions_key_secret( $key, $contact, $usage ) {
 }
 
 /**
+ * The contact meta that revokes a contact's signed permissions keys. Its value is signed into every key, so changing it
+ * breaks every key made before. See invalidate_contact_permissions_keys().
+ */
+const PERMISSIONS_KEYS_VERSION_META = 'permissions_keys_version';
+
+/**
+ * How many bytes of the signature a signed permissions key keeps, the same as the links that track an email
+ */
+const PERMISSIONS_KEY_SIGNATURE_LENGTH = 16;
+
+/**
+ * Whether a permissions key is stored in the permissions_keys table, or signed and not stored at all.
+ *
+ * Most keys are signed: the key carries its expiry and a signature over the contact, what it's for, when it expires and
+ * the contact's email address, so a key costs nothing to make and nothing is written for keys nobody uses, which is most
+ * of them. Every marketing email carries one in its List-Unsubscribe header.
+ *
+ * Two kinds are still stored:
+ * - auto_login, because it signs someone in. A signature can be made by anyone who can read the site's secret from the
+ *   database, a stored hash can't be turned back into a key.
+ * - keys deleted after use, because a signature can't remember it was used.
+ *
+ * @param string $usage
+ * @param bool   $delete_after_use
+ *
+ * @return bool
+ */
+function permissions_key_is_stored( $usage, $delete_after_use = false ) {
+	return $usage === 'auto_login' || $delete_after_use;
+}
+
+/**
+ * What a signed permissions key signs. The contact's email address is in it, so changing the address breaks the keys
+ * sent to the old one, and so is the contact's keys version, so invalidate_contact_permissions_keys() can break the rest.
+ *
+ * @param Contact $contact
+ * @param string  $usage
+ * @param int     $expires unix time
+ *
+ * @return string
+ */
+function signed_permissions_key_payload( $contact, $usage, $expires ) {
+	return implode( '|', [
+		'pk',
+		$contact->get_id(),
+		sanitize_key( $usage ),
+		$expires,
+		strtolower( $contact->get_email() ),
+		(string) $contact->get_meta( PERMISSIONS_KEYS_VERSION_META ),
+	] );
+}
+
+/**
+ * Make a signed permissions key. It is the expiry in base 36 followed by 32 hex characters of signature, only letters
+ * and numbers, so it fits anywhere a stored key did, like the path of the one-click unsubscribe URL.
+ *
+ * @param Contact $contact
+ * @param string  $usage
+ * @param int     $expires unix time
+ *
+ * @return string
+ */
+function signed_permissions_key( $contact, $usage, $expires ) {
+	return base_convert( (string) $expires, 10, 36 ) . bin2hex( compute_signature( signed_permissions_key_payload( $contact, $usage, $expires ), PERMISSIONS_KEY_SIGNATURE_LENGTH ) );
+}
+
+/**
+ * Check a signed permissions key
+ *
+ * @param string  $key
+ * @param Contact $contact
+ * @param string  $usage
+ *
+ * @return bool|null null when the key isn't a signed key at all, so it can be looked for in the table
+ */
+function check_signed_permissions_key( $key, $contact, $usage ) {
+
+	if ( ! preg_match( '/^([0-9a-z]{1,12})([0-9a-f]{' . ( PERMISSIONS_KEY_SIGNATURE_LENGTH * 2 ) . '})$/', $key, $matches ) ) {
+		return null;
+	}
+
+	// Stored kinds are never signed, so a signature for one is not accepted
+	if ( permissions_key_is_stored( $usage ) ) {
+		return false;
+	}
+
+	$expires = (int) base_convert( $matches[1], 36, 10 );
+
+	if ( $expires <= time() ) {
+		return false;
+	}
+
+	$expected = bin2hex( compute_signature( signed_permissions_key_payload( $contact, $usage, $expires ), PERMISSIONS_KEY_SIGNATURE_LENGTH ) );
+
+	return hash_equals( $expected, $matches[2] );
+}
+
+/**
  * Generate a key which can be used to perform high level operations that requires a level of authentication
  * For example change email preferences or auto-login.
+ *
+ * Most keys are signed and not stored, see permissions_key_is_stored().
  *
  * @param bool      $contact          Contact
  * @param string    $usage            what they key should be used for
@@ -5538,6 +5638,15 @@ function generate_permissions_key( $contact = false, $usage = 'preferences', $ex
 
 	if ( ! is_a_contact( $contact ) ) {
 		return false;
+	}
+
+	if ( ! permissions_key_is_stored( $usage, $delete_after_use ) ) {
+
+		$key = signed_permissions_key( $contact, $usage, time() + $expiration );
+
+		add_redaction( $key );
+
+		return $key;
 	}
 
 	// Cache key is a combo of the contact ID and the usage case, and the linked user an auto_login key is bound to
@@ -5581,12 +5690,19 @@ function generate_permissions_key( $contact = false, $usage = 'preferences', $ex
 /**
  * Invalidate the permissions keys for a specific contact
  *
+ * Signed keys aren't stored, so they are broken by changing the contact's keys version instead. That breaks the signed
+ * keys of every usage, not only the one given.
+ *
  * @param Contact $contact
  * @param         $usage
  *
  * @return bool
  */
 function invalidate_contact_permissions_keys( Contact $contact, string $usage = '' ) {
+
+	if ( empty( $usage ) || ! permissions_key_is_stored( $usage ) ) {
+		$contact->update_meta( PERMISSIONS_KEYS_VERSION_META, wp_generate_password( 8, false ) );
+	}
 
 	$query = [
 		'contact_id' => $contact->get_id()
@@ -5643,6 +5759,13 @@ function check_permissions_key( $key, $contact = false, $usage = 'preferences' )
 		return false;
 	}
 
+	$signed = check_signed_permissions_key( $key, $contact, $usage );
+
+	if ( $signed !== null ) {
+		return $signed;
+	}
+
+	// Stored keys, and keys made before keys were signed
 	$keys = get_db( 'permissions_keys' )->query( [
 		'where' => [
 			[ 'contact_id', '=', $contact->get_id() ],

@@ -466,6 +466,8 @@ class Contacts_Page extends Admin_Page {
 			'country_name',
 			'region_code',
 			'locale',
+			// see invalidate_contact_permissions_keys()
+			\Groundhogg\PERMISSIONS_KEYS_VERSION_META,
 
 //			Moved to companies addon
 //			'company_name',
