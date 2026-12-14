@@ -364,12 +364,30 @@ class Email extends Base_Object_With_Meta {
 	}
 
 	/**
+	 * The layouts an email can use, each one a file in templates/email/
+	 *
+	 * @return string[]
+	 */
+	public static function get_layouts() {
+		$layouts = apply_filters( 'groundhogg/email/layouts', [ 'boxed', 'full_width', 'full_width_contained' ] );
+
+		// the layout is part of a file path, so only plain names can be one
+		return array_values( array_filter( (array) $layouts, function ( $layout ) {
+			return is_string( $layout ) && preg_match( '/^[a-z0-9_-]+$/', $layout );
+		} ) );
+	}
+
+	/**
 	 * get the template type
+	 *
+	 * The layout is loaded as templates/email/{layout}.php, so one that isn't a known layout becomes boxed
 	 *
 	 * @return string
 	 */
 	public function get_template() {
-		return apply_filters( 'groundhogg/email/template', $this->get_meta( 'template' ) ?: 'boxed' );
+		$template = apply_filters( 'groundhogg/email/template', $this->get_meta( 'template' ) ?: 'boxed' );
+
+		return in_array( $template, self::get_layouts(), true ) ? $template : 'boxed';
 	}
 
 	/**
@@ -1906,6 +1924,9 @@ class Email extends Base_Object_With_Meta {
 				break;
 			case 'direction':
 				$value = one_of( $value, [ 'ltr', 'rtl' ] );
+				break;
+			case 'template':
+				$value = one_of( $value, self::get_layouts() );
 				break;
 			case 'alignment':
 				$value = one_of( $value, [ 'left', 'center' ] );

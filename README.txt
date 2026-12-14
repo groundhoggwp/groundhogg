@@ -334,6 +334,10 @@ You can report security bugs through the Patchstack Vulnerability Disclosure Pro
 
 == Changelog ==
 
+= 4.14.2 (unreleased) =
+* TWEAKED Sending an email no longer writes a key to the database for its unsubscribe, preferences and view online links. The keys are signed instead, so the database only stores the auto-login and one-time keys. Links in emails already sent keep working.
+* SECURITY Hardened how an email's layout is loaded. Credit: via Wordfence.
+
 = 4.14.1 (2026-12-12) =
 * ADDED Quick edit from the emails and flows lists. A side panel changes an email's title, status, subject, preview text, sender, type and campaigns, or a flow's title, status, description and campaigns, and can create new campaigns.
 * ADDED Bulk edit emails. The Edit bulk action opens a side panel that changes the sender and type of the checked emails, and adds them to or removes them from campaigns. It replaces the Add to campaign and Remove from campaign bulk actions.
@@ -351,7 +355,6 @@ You can report security bugs through the Patchstack Vulnerability Disclosure Pro
 * TWEAKED The SureDonation and WPSubscription integrations can be installed and updated from the Extensions page.
 * TWEAKED With an admin theme, tag names in the tags list are smaller, so long names don't wrap into a large pill.
 * TWEAKED Custom fields can't be named after one of a contact's own fields, like `email` or `owner_id`.
-* TWEAKED Sending an email no longer writes a key to the database for its unsubscribe, preferences and view online links. The keys are signed instead, so the database only stores the auto-login and one-time keys. Links in emails already sent keep working.
 * FIXED Since 4.5.15, REST API requests on PHP 7.4 stopped with a fatal error, which broke most of Groundhogg's admin screens.
 * FIXED With WPML or Polylang, the posts in an email's language version were in whatever language the site was being browsed in, not the version's language.
  * A version lists the newest posts in its language, and posts picked in a block or the `{posts}` merge tag are swapped for their translations. A picked post without a translation still shows.
