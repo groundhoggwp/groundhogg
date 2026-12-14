@@ -6,7 +6,7 @@ Donate link: https://groundhogg.io/pricing/
 Requires at least: 6.9
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 4.14.1
+Stable tag: 4.14.2
 License: GPLv3
 License URI: https://www.gnu.org/licenses/gpl.md
 
@@ -334,9 +334,9 @@ You can report security bugs through the Patchstack Vulnerability Disclosure Pro
 
 == Changelog ==
 
-= 4.14.2 (unreleased) =
-* TWEAKED Sending an email no longer writes a key to the database for its unsubscribe, preferences and view online links. The keys are signed instead, so the database only stores the auto-login and one-time keys. Links in emails already sent keep working.
-* SECURITY Hardened how an email's layout is loaded. Credit: via Wordfence.
+= 4.14.2 (2026-12-14) =
+* TWEAKED Sending an email no longer stores a key in the database for its unsubscribe, preferences and view online links, so the permissions keys table stops growing with every email. The keys are signed instead, and links in emails already sent keep working.
+* SECURITY Hardened how an email's layout is loaded. Credit: Wordfence PRISM, via Wordfence.
 
 = 4.14.1 (2026-12-12) =
 * ADDED Quick edit from the emails and flows lists. A side panel changes an email's title, status, subject, preview text, sender, type and campaigns, or a flow's title, status, description and campaigns, and can create new campaigns.
