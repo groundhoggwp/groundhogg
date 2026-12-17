@@ -335,10 +335,8 @@ You can report security bugs through the Patchstack Vulnerability Disclosure Pro
 == Changelog ==
 
 = 4.14.3 (2026-12-17) =
-* SECURITY Content the plugin loads from groundhogg.io, like the dashboard news, notifications and email templates, is now treated as untrusted and sanitized before it's displayed.
-* SECURITY Hardened link and settings sanitization in the email editor, and for imported email and flow templates.
-* SECURITY Hardened how contact filter labels are displayed.
-* SECURITY Hardened how add-on update information from the store is read.
+* SECURITY Hardened how content from groundhogg.io is handled, like the dashboard news, notifications, library email templates and add-on update information.
+* SECURITY Hardened the sanitization of links and block settings in the email editor and in imported email and flow templates, and of contact filter labels.
 
 = 4.14.2 (2026-12-14) =
 * TWEAKED Sending an email no longer stores a key in the database for its unsubscribe, preferences and view online links, so the permissions keys table stops growing with every email. The keys are signed instead, and links in emails already sent keep working.
