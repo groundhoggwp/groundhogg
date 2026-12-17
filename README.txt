@@ -6,7 +6,7 @@ Donate link: https://groundhogg.io/pricing/
 Requires at least: 6.9
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 4.14.2
+Stable tag: 4.14.3
 License: GPLv3
 License URI: https://www.gnu.org/licenses/gpl.md
 
@@ -333,6 +333,12 @@ You can purchase a premium plan for access to support and our premium add-ons & 
 You can report security bugs through the Patchstack Vulnerability Disclosure Program. The Patchstack team helps validate, triage and handle any security vulnerabilities. [Report a security vulnerability.]( https://patchstack.com/database/vdp/9e5fb9d9-417e-4ba2-a0bf-8b7529b7122b )
 
 == Changelog ==
+
+= 4.14.3 (2026-12-17) =
+* SECURITY Content the plugin loads from groundhogg.io, like the dashboard news, notifications and email templates, is now treated as untrusted and sanitized before it's displayed.
+* SECURITY Hardened link and settings sanitization in the email editor, and for imported email and flow templates.
+* SECURITY Hardened how contact filter labels are displayed.
+* SECURITY Hardened how add-on update information from the store is read.
 
 = 4.14.2 (2026-12-14) =
 * TWEAKED Sending an email no longer stores a key in the database for its unsubscribe, preferences and view online links, so the permissions keys table stops growing with every email. The keys are signed instead, and links in emails already sent keep working.
