@@ -454,9 +454,11 @@ class Notices {
 
 		return array_map( function ( $item ) use ( $replacer ){
 
-            $content = wp_kses_post( markdown2html( $item['plain'] ) );
+            // the feed comes from groundhogg.io, so the content is filtered last, after everything else changed it
+            $content = markdown2html( is_string( $item['plain'] ?? null ) ? $item['plain'] : '' );
             $content = $replacer->replace( $content );
             $content = utm_links_in_html( $content, 'notice-' . absint( $item['ID'] ), 'notifications' );
+            $content = wp_kses_post( $content );
 
 			return [
 				'id'      => absint( $item['ID'] ),
@@ -835,7 +837,7 @@ class Notices {
 			<?php echo wp_kses_post( wpautop( $notice['message'] ) ); ?>
 			<?php if ( $notice['type'] === 'error' && ! empty( $notice['data'] ) ): ?>
                 <p>
-                    <textarea class="code" style="width: 100%;" readonly><?php echo wp_json_encode( $notice['data'], JSON_PRETTY_PRINT ); ?></textarea>
+                    <textarea class="code" style="width: 100%;" readonly><?php echo esc_textarea( wp_json_encode( $notice['data'], JSON_PRETTY_PRINT ) ); ?></textarea>
                 </p>
 			<?php endif; ?>
         </div>

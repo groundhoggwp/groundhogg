@@ -4213,6 +4213,14 @@ function remote_post_json( $url = '', $body = [], $method = 'POST', $headers = [
 	if ( is_json_error( $json ) ) {
 		$error = get_json_error( $json );
 
+		// The remote decides the code and message, and these can end up in admin notices and dialogs that are read
+		// as HTML, so they're always plain text
+		$error = new WP_Error(
+			sanitize_text_field( (string) $error->get_error_code() ),
+			sanitize_text_field( (string) $error->get_error_message() ),
+			$error->get_error_data()
+		);
+
 		$data = (array) $error->get_error_data();
 
 		$data['url']     = $url;

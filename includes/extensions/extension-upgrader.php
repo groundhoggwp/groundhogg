@@ -421,7 +421,7 @@ class Extension_Upgrader {
 		}
 
 		foreach ( [ 'sections', 'banners', 'icons' ] as $attribute ) {
-			$response->$attribute = (array) maybe_unserialize( $response->$attribute ?? [] );
+			$response->$attribute = self::store_strings( $response->$attribute ?? [] );
 		}
 
 		if ( $license_key ) {
@@ -442,6 +442,33 @@ class Extension_Upgrader {
 		$response->tested  = get_bloginfo( 'version' ); // Are we sure? No. Will we say it anyway? Yes.
 
 		return $response;
+	}
+
+	/**
+	 * The sections, banners or icons of a store response as an array of strings. The store sends them serialized, but
+	 * they're unserialized without allowing any classes, so a compromised store can't inject objects into the site.
+	 *
+	 * @param mixed $value
+	 *
+	 * @return string[]
+	 */
+	protected static function store_strings( $value ): array {
+
+		if ( is_string( $value ) && is_serialized( $value ) ) {
+			// phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.serialize_unserialize -- no classes allowed
+			$value = @unserialize( trim( $value ), [ 'allowed_classes' => false ] );
+		}
+
+		// JSON objects are decoded as stdClass
+		if ( is_object( $value ) && ! $value instanceof \__PHP_Incomplete_Class ) {
+			$value = get_object_vars( $value );
+		}
+
+		if ( ! is_array( $value ) ) {
+			return [];
+		}
+
+		return array_filter( $value, 'is_string' );
 	}
 
 	/**

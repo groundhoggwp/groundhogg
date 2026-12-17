@@ -60,6 +60,7 @@
     adminPageURL,
     isValidEmail,
     escHTML,
+    sanitizeHTML,
   } = Groundhogg.element
 
   const {
@@ -115,6 +116,51 @@
   const { TokenList } = Groundhogg
 
   improveTinyMCE({})
+
+  /**
+   * Whether a URL would run script when it's followed or loaded: javascript:, vbscript:, or data: that isn't an image.
+   * Unlike safeURL() it keeps every other scheme, like sms: and fax:, and replacements like {contact.website}.
+   *
+   * @param url {*}
+   * @return {boolean}
+   */
+  const isScriptURL = url => {
+    if (typeof url !== 'string') {
+      return false
+    }
+
+    // browsers ignore whitespace and control characters in the scheme, so does this
+    let bare = url.replace(/[\x00-\x20\x7F-\x9F]/g, '').toLowerCase()
+
+    return /^(javascript|vbscript|data):/.test(bare) && !/^data:image\//.test(bare)
+  }
+
+  /**
+   * A URL from a block's settings or its HTML, or '' if it would run script
+   *
+   * @param url {*}
+   * @return {string|*}
+   */
+  const inertURL = url => isScriptURL(url) ? '' : url
+
+  /**
+   * A value for JSON written in an HTML comment, like a Gutenberg block's settings, with < and > escaped so a value
+   * can't end the comment early, see blockCommentProps()
+   *
+   * @param value
+   * @return {string}
+   */
+  const commentJSON = value => JSON.stringify(value).replaceAll('<', '\\u003C').replaceAll('>', '\\u003E')
+
+  /**
+   * Items for an ItemPicker kept in a block's settings, like the posts it includes. The picker reads their text as
+   * HTML and the settings aren't sanitized, so tags are taken out. Entities stay, titles from the REST API use them.
+   *
+   * @param items {*}
+   * @return {{id: *, text: string}[]}
+   */
+  const pickerItems = items => ( Array.isArray(items) ? items : [] ).filter(item => item && typeof item === 'object').
+    map(({ id, text }) => ( { id, text: sanitizeHTML(String(text ?? ''), {}) } ))
 
   const removeQuotes = data => {
     return data.replaceAll(/"|'|(&quot;)/g, '')
@@ -429,7 +475,7 @@
       },
       [
         type.svg,
-        block.type === 'global' ? block.templateName : type.name,
+        block.type === 'global' ? escHTML(block.templateName) : type.name,
       ])
 
   }
@@ -1864,7 +1910,8 @@
 
             },
           },
-          value ? value : 'Select Color'),
+          // colors can come from a block's settings, which aren't sanitized
+          value ? escHTML(value) : 'Select Color'),
 
       ])
   }
@@ -3226,7 +3273,7 @@
       },
       [
         Span({ className: 'block-type' },
-          block.type === 'global' ? block.templateName : BlockRegistry.getName(block) ),
+          block.type === 'global' ? escHTML(block.templateName) : BlockRegistry.getName(block) ),
         Button({
             className: 'move-block',
           },
@@ -3501,8 +3548,8 @@
       >
         <v:fill
           type="frame"
-          src="${ backgroundImage }"
-          color="${ backgroundColor }"
+          src="${ escHTML(inertURL(backgroundImage)) }"
+          color="${ escHTML(backgroundColor) }"
         />
         <v:textbox inset="0,0,0,0">
       <![endif]-->`,
@@ -7909,7 +7956,8 @@
               },
             },
             doc.documentElement.outerHTML),
-          `<p>${ data.title }</p>`,
+          // library templates come from groundhogg.io, never read the title as HTML
+          `<p>${ escHTML(data.title) }</p>`,
 
         ]))
   }
@@ -8956,7 +9004,7 @@
               ...( fontWeight && !fontWeights.includes(`${ fontWeight }`) ? [ `${ fontWeight }` ] : [] ),
             ].map(i => ( {
               value: i,
-              text : i,
+              text : escHTML(i), // the select reads option text as HTML
             } )),
 
             onChange: e => onChange({ fontWeight: e.target.value }),
@@ -9226,7 +9274,11 @@
   registerBlock('heading', 'Heading', {
     displayAs: ({tag}) => tag.toUpperCase(),
     attributes: {
-      tag: el => el.firstElementChild.tagName.toLowerCase(),
+      // only the tags the block offers, a tag like style would read its content as something else
+      tag: el => {
+        let tag = el.firstElementChild.tagName.toLowerCase()
+        return ['h1', 'h2', 'h3', 'h4', 'p'].includes(tag) ? tag : 'h2'
+      },
       fontStyle: (el, block) => parseFontStyle( el.querySelector(block.tag).style ),
       alignment: (el, block) => el.querySelector(block.tag).style.textAlign,
       content: (el, block) => {
@@ -9786,7 +9838,7 @@
                     align    : 'center',
                   },
                   makeEl('a', {
-                      href : link,
+                      href : inertURL(link),
                       style: {
                         ...style,
                         fontSize: `${ style.fontSize }px`,
@@ -9797,7 +9849,8 @@
                         backgroundColor,
                       },
                     },
-                    text)))))),
+                    // the text is read with innerText, so it's plain text, see attributes
+                    escHTML(text))))))),
         ])
     },
     edit     : ({
@@ -9880,7 +9933,7 @@
                           'input': textUpdate,
                         },
                       },
-                      text)))))),
+                      escHTML(text))))))),
 
         ])
 
@@ -9897,7 +9950,7 @@
       link,
     }) => {
       return Div({}, [
-        `<!-- wp:buttons ${ JSON.stringify({
+        `<!-- wp:buttons ${ commentJSON({
           layout        : {
             type          : 'flex',
             justifyContent: align === 'justify' ? 'center' : align,
@@ -9912,8 +9965,8 @@
             className: 'wp-block-button',
           }, An({
             className: 'wp-block-button__link wp-element-button',
-            href     : link || '#',
-          }, text)),
+            href     : inertURL(link) || '#',
+          }, escHTML(text))),
           `<!-- /wp:button -->`,
         ]),
         `<!-- /wp:buttons -->`,
@@ -9933,6 +9986,10 @@
       },
     },
   })
+
+  // the separator is only in the block's settings, which aren't sanitized, and it's put in as HTML, so only these
+  const menuSeparators = ['', '&vert;', '&Vert;', '&middot;', '&bull;']
+  const menuSeparator = separator => menuSeparators.includes(separator) ? separator : ''
 
   registerBlock('menu', 'Menu', {
     attributes: {
@@ -10044,7 +10101,7 @@
           textAlign: 'center',
         },
       }, makeEl('a', {
-        href,
+        href : inertURL(href),
         style: {
           ...fontStyle,
           fontSize      : `${ fontStyle.fontSize }px`,
@@ -10056,7 +10113,7 @@
 
         if (i > 0) {
 
-          let Gap = ColumnGap(gap, 10, separator)
+          let Gap = ColumnGap(gap, 10, menuSeparator(separator))
           Gap.style.color = fontStyle.color
 
           cells.push(Gap)
@@ -10114,7 +10171,7 @@
             textAlign: align,
           },
         }, [
-          links.map(([text, href]) => An({ href }, text).outerHTML).join(` ${ separator } `),
+          links.map(([text, href]) => An({ href: inertURL(href) }, text).outerHTML).join(` ${ menuSeparator(separator) } `),
         ]),
         `<!-- /wp:paragraph -->`,
       ]).innerHTML
@@ -10304,7 +10361,7 @@
 
       if (link) {
         img = makeEl('a', {
-          href: link,
+          href: inertURL(link),
         }, img)
       }
 
@@ -10336,7 +10393,7 @@
       })
 
       if (link) {
-        image = An({ href: link }, image)
+        image = An({ href: inertURL(link) }, image)
       }
 
       return Div({}, [
@@ -10948,7 +11005,8 @@
         },
       })
 
-      link = link || url
+      // the video's url is only in its settings, which aren't sanitized
+      link = inertURL(link || url)
 
       if (link) {
         img = makeEl('a', {
@@ -10998,7 +11056,7 @@
       }
 
       return Div({}, [
-        `<!-- wp:embed ${ JSON.stringify(attrs) } -->`,
+        `<!-- wp:embed ${ commentJSON(attrs) } -->`,
         makeEl('figure', {
           className: `wp-block-embed is-type-video ${ provider ? `is-provider-${ provider } wp-block-embed-${ provider }` : '' } wp-embed-aspect-16-9 wp-has-aspect-ratio`,
         }, Div({ className: 'wp-block-embed__wrapper' }, `\n${ escHTML(url) }\n`)),
@@ -11211,6 +11269,24 @@
     // Remove bad HTML
     doc.querySelectorAll(unsupportedTags.join(', ')).forEach(el => el.remove())
 
+    // and bad attributes: event handlers, and URLs that run script, since the editor shows this HTML in the admin
+    const urlAttributes = ['href', 'src', 'action', 'formaction', 'xlink:href', 'background', 'poster']
+
+    doc.querySelectorAll('*').forEach(el => {
+      for (let { name, value } of [...el.attributes]) {
+        name = name.toLowerCase()
+
+        if (name.startsWith('on')) {
+          el.removeAttribute(name)
+          continue
+        }
+
+        if (urlAttributes.includes(name) && isScriptURL(value)) {
+          el.removeAttribute(name)
+        }
+      }
+    })
+
     if (!wholeDoc) {
       return doc.body.innerHTML
     }
@@ -11385,7 +11461,7 @@
       }
 
       let selected = terms[tax] ?? []
-      let selectedCache = terms[`${ tax }_cache`] ?? []
+      let selectedCache = pickerItems(terms[`${ tax }_cache`])
       let tax_rel = terms[`${ tax }_rel`] ?? 'any'
 
       termControls.push(...[
@@ -11534,7 +11610,7 @@
           },
           ItemPicker({
             id          : `${ post_type }-includes`,
-            selected    : includedPosts,
+            selected    : pickerItems(includedPosts),
             tags        : false,
             fetchOptions: async (search) => {
               let posts = await get(`${ contentRestRoot() }/${ currentPostType.rest_base || post_type }`,
@@ -11572,7 +11648,7 @@
           ItemPicker({
             id: `${ post_type }-excludes`,
 
-            selected    : excludedPosts,
+            selected    : pickerItems(excludedPosts),
             tags        : false,
             fetchOptions: async (search) => {
               let posts = await get(`${ contentRestRoot() }/${ currentPostType.rest_base || post_type }`,
@@ -11999,7 +12075,7 @@
       }
 
       return Div({}, [
-        `<!-- wp:query ${ JSON.stringify(postQueryProps) } -->`,
+        `<!-- wp:query ${ commentJSON(postQueryProps) } -->`,
         Div({
           className: 'wp-block-query',
         }, [
@@ -12534,7 +12610,7 @@
         return ''
       }
 
-      socials = socials.map(([icon, link]) => makeEl('a', { href: link },
+      socials = socials.map(([icon, link]) => makeEl('a', { href: inertURL(link) },
         SocialIcon(icon, theme, size)))
 
       let cells = socials.reduce((cells, social, index) => {
@@ -12615,14 +12691,14 @@
       }
 
       return Div({}, [
-        `<!-- wp:social-links ${ JSON.stringify({
+        `<!-- wp:social-links ${ commentJSON({
           layout: {
             type          : 'flex',
             justifyContent: align,
           },
         }) } -->`,
         makeEl('ul', { className: 'wp-block-social-links' }, [
-          ...socials.map(([service, url]) => `<!-- wp:social-link ${ JSON.stringify({
+          ...socials.map(([service, url]) => `<!-- wp:social-link ${ commentJSON({
             url,
             service,
           }) } /-->`),
@@ -13633,9 +13709,25 @@
     // read the block's own content from inside it, or every save nests another wrapper
     const contentEl = el.querySelector(`:scope > table td#b-${ id }-inner`) ?? el
 
+    // the settings in the comment aren't sanitized like the HTML is, so they can't change what the block is or
+    // add blocks inside it, only types that read their inner blocks from the HTML have them
+    // (a number of columns is a setting, an array of them holds blocks)
+    const notFromSettings = (key, value) => ['type', 'id'].includes(key)
+      || ( key === 'children' && !( key in getAttributes ) )
+      || ( key === 'columns' && Array.isArray(value) && !( key in getAttributes ) )
+
+    attributes = attributes && typeof attributes === 'object' ? attributes : {}
+
+    for (let key of Object.keys(attributes)) {
+      if (notFromSettings(key, attributes[key])) {
+        delete attributes[key]
+      }
+    }
+
     let block = {
+      ...attributes,
       type,
-      id, ...attributes,
+      id,
     }
 
     for (let getter in getAttributes) {
@@ -13652,10 +13744,12 @@
     let matches = el.innerText.trim().match(/^\[([a-z]+):([a-zA-Z0-9\-]+):dynamicContent ({.*})\/\]$/)
     if (matches && matches.length) {
       let compatDynamicAttrs = JSON.parse(matches[3])
-      if (compatDynamicAttrs) {
-        block = {
-          ...block,
-          ...compatDynamicAttrs,
+      if (compatDynamicAttrs && typeof compatDynamicAttrs === 'object') {
+        // this is plain text in the HTML, so it only fills in settings, never what was read from the HTML
+        for (let key of Object.keys(compatDynamicAttrs)) {
+          if (!( key in getAttributes ) && !notFromSettings(key, compatDynamicAttrs[key])) {
+            block[key] = compatDynamicAttrs[key]
+          }
         }
       }
     }
@@ -14077,7 +14171,7 @@
         }).catch( err => {
           dialog({
             type: 'error',
-            message: err.message
+            message: escHTML(err.message)
           })
         })
       }
@@ -14134,7 +14228,7 @@
             Groundhogg.ai.poll(AiState.job_id).then(setupEmailFromAIresponse).catch(err => {
               dialog({
                 type   : 'error',
-                message: err.message,
+                message: escHTML(err.message),
               })
               AiState.set({
                 generating: false,
@@ -14205,7 +14299,7 @@
     pollAi: job_id => Groundhogg.ai.poll(job_id).then(setupEmailFromAIresponse).catch(err => {
       dialog({
         type   : 'error',
-        message: err.message,
+        message: escHTML(err.message),
       })
     }),
     functions : {

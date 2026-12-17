@@ -8,6 +8,7 @@ use Groundhogg\Contact;
 use Groundhogg\Email;
 use Groundhogg\Email_Variations;
 use Groundhogg\Event;
+use Groundhogg\Library_Email;
 use Groundhogg\Step;
 use function Groundhogg\bold_it;
 use function Groundhogg\get_array_var;
@@ -396,6 +397,11 @@ class Send_Email extends Action {
 		$raw_email = json_decode( wp_json_encode( $args['email'] ), true );
 		$data      = wp_array_slice_assoc( $raw_email['data'], [ 'title', 'subject', 'pre_header', 'content' ] );
 		$meta      = $raw_email['meta'];
+
+		// a flow template or someone else's export, so its block settings can't have HTML either
+		if ( isset( $data['content'] ) && is_string( $data['content'] ) ) {
+			$data['content'] = Library_Email::plain_block_settings( $data['content'] );
+		}
 
 		$email = new Email();
 

@@ -54,6 +54,10 @@ class Welcome_Page extends Admin_Page {
 	/**
 	 * Get the news
 	 *
+	 * The posts come from groundhogg.io, so they're treated as untrusted: only plain text and https links to
+	 * groundhogg.io go to the browser, never the rendered HTML, so a compromised groundhogg.io can't put a script
+	 * into the dashboard.
+	 *
 	 * @return void
 	 */
 	public function ajax_get_news() {
@@ -61,9 +65,71 @@ class Welcome_Page extends Admin_Page {
 			wp_send_json_error();
 		}
 
-		$json = remote_post_json( 'https://groundhogg.io/wp-json/wp/v2/posts', [], 'GET' );
+		$json = remote_post_json( 'https://groundhogg.io/wp-json/wp/v2/posts', [], 'GET', [], true );
 
-		wp_send_json( $json );
+		wp_send_json( self::news_items( $json ) );
+	}
+
+	/**
+	 * The news items for the dashboard from the posts groundhogg.io's REST API returned: up to 5, each with a plain
+	 * text title and excerpt, an https link to groundhogg.io, and an https image or ''.
+	 *
+	 * @param mixed $json the decoded response
+	 *
+	 * @return array[]
+	 */
+	public static function news_items( $json ): array {
+
+		if ( is_wp_error( $json ) || ! is_array( $json ) ) {
+			return [];
+		}
+
+		$items = [];
+
+		foreach ( $json as $post ) {
+
+			if ( ! is_array( $post ) ) {
+				continue;
+			}
+
+			$link = $post['link'] ?? '';
+
+			if ( ! is_string( $link ) || strpos( $link, 'https://groundhogg.io/' ) !== 0 ) {
+				continue;
+			}
+
+			$image = $post['yoast_head_json']['og_image'][0]['url'] ?? '';
+			$image = is_string( $image ) && strpos( $image, 'https://' ) === 0 ? esc_url_raw( $image ) : '';
+
+			$items[] = [
+				'title'   => self::news_text( $post['title']['rendered'] ?? '' ),
+				'excerpt' => self::news_text( $post['excerpt']['rendered'] ?? '' ),
+				'link'    => esc_url_raw( $link ),
+				'image'   => $image,
+			];
+
+			if ( count( $items ) === 5 ) {
+				break;
+			}
+		}
+
+		return $items;
+	}
+
+	/**
+	 * Plain text from a rendered title or excerpt
+	 *
+	 * @param mixed $html
+	 *
+	 * @return string
+	 */
+	protected static function news_text( $html ): string {
+
+		if ( ! is_string( $html ) ) {
+			return '';
+		}
+
+		return trim( preg_replace( '/\s+/', ' ', html_entity_decode( wp_strip_all_tags( $html ), ENT_QUOTES | ENT_HTML5, 'UTF-8' ) ) );
 	}
 
     public static function fix_to_id( $fix, $prefix = 'fix-' ) {

@@ -848,6 +848,11 @@ class Email_Variations {
 			$data = wp_array_slice_assoc( $raw['data'] ?? [], [ 'title', 'subject', 'pre_header', 'content', 'status' ] );
 			$meta = $raw['meta'] ?? [];
 
+			// imported, so its block settings can't have HTML, see Library_Email::plain_block_settings()
+			if ( isset( $data['content'] ) && is_string( $data['content'] ) ) {
+				$data['content'] = Library_Email::plain_block_settings( $data['content'] );
+			}
+
 			$variation = new Email();
 			$variation->create( array_merge( $data, [
 				'parent_id'    => $email->get_id(),

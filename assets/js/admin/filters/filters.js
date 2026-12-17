@@ -8,6 +8,7 @@
     andList,
     clickedIn,
     orList,
+    sanitizeHTML,
   } = Groundhogg.element
 
   const {
@@ -1125,6 +1126,34 @@
    *   registerFilter(), preloadFilter(*): *}}
    * @constructor
    */
+  /**
+   * The tags a filter's label may use, with their attributes
+   */
+  const labelTags = {
+    b     : ['class', 'title'],
+    strong: ['class'],
+    i     : ['class'],
+    em    : ['class'],
+    u     : [],
+    code  : ['class'],
+    span  : ['class', 'title'],
+    abbr  : ['title'],
+    small : [],
+    sup   : [],
+    sub   : [],
+    br    : [],
+  }
+
+  /**
+   * A filter's label is HTML built from its values, which can come from anywhere: a saved search, an email block's
+   * settings, an imported flow. Display functions don't escape the values, so the label is cleaned instead: formatting
+   * tags stay, any other tag, attribute or event handler is taken out.
+   *
+   * @param label {string|Node|*}
+   * @return {string|Node|*}
+   */
+  const cleanLabel = label => typeof label === 'string' || label instanceof Node ? sanitizeHTML(label, labelTags) : label
+
   const FilterRegistry = ({
     groups = [],
     filters = [],
@@ -1161,7 +1190,7 @@
         name = this.getFilter(filter).name
       }
 
-      return name
+      return cleanLabel(name)
     },
 
     displayFilters (filters) {
@@ -1175,7 +1204,7 @@
     },
 
     display (filter) {
-      return this.getFilter(filter).display(filter)
+      return cleanLabel(this.getFilter(filter).display(filter))
     },
 
     edit (filter, updateFilter) {

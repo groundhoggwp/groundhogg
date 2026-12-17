@@ -1147,10 +1147,21 @@ function email_kses( $content ) {
 
 	$content = restore_font_family_quotes( $content ); // restore quotes
 
-	// remove replacement protocols, we know they're safe(ish).
-	$content = preg_replace(
+	// remove the replacement protocol, and check what's left the way kses would have, so replacement:javascript: can't
+	// become javascript:. A URL that starts with a replacement, like {contact.website}, has no scheme yet.
+	$protocols = array_merge( $basic_protocols, array_diff( $wacky_protocols, [ 'replacement' ] ) );
+
+	$content = preg_replace_callback(
 		'/(src|href)=("|\')replacement:(.*?)\2/i',
-		'$1=$2$3$2',
+		function ( $match ) use ( $protocols ) {
+			$url = $match[3];
+
+			if ( strpos( $url, '{' ) !== 0 ) {
+				$url = wp_kses_bad_protocol( $url, $protocols );
+			}
+
+			return $match[1] . '=' . $match[2] . $url . $match[2];
+		},
 		$content
 	);
 

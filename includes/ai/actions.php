@@ -33,11 +33,12 @@ function ajax_generate_job_with_prompt() {
 		wp_send_json_error( $res );
 	}
 
-	if ( empty( $res->job_id ) || empty( $res->prefix ) ) {
-		wp_send_json_error( $res );
-	}
+	// what ai.groundhogg.io sends back goes to the browser, so only ever the id, never its own text
+	$job_id = is_object( $res ) && is_string( $res->job_id ?? null ) ? preg_replace( '/[^A-Za-z0-9_-]/', '', $res->job_id ) : '';
 
-	$job_id = $res->job_id;
+	if ( ! $job_id || empty( $res->prefix ) ) {
+		wp_send_json_error( [ 'error' => __( 'The AI service could not be reached, please try again later.', 'groundhogg' ) ] );
+	}
 
 	wp_send_json( [
 		'job_id' => $job_id,
@@ -69,15 +70,16 @@ function ajax_generate_ai_converter_email_address() {
 	] );
 
 	if ( is_wp_error( $res ) ) {
-		wp_send_json_error( $res );
+		wp_send_json_error( [ 'error' => $res->get_error_message() ] );
 	}
 
-	if ( empty( $res->job_id ) || empty( $res->prefix ) ) {
-		wp_send_json_error( $res );
-	}
+	// what ai.groundhogg.io sends back goes to the browser, so only ever ids, never its own text
+	$job_id       = is_object( $res ) && is_string( $res->job_id ?? null ) ? preg_replace( '/[^A-Za-z0-9_-]/', '', $res->job_id ) : '';
+	$email_prefix = is_object( $res ) && is_string( $res->prefix ?? null ) ? preg_replace( '/[^A-Za-z0-9._+-]/', '', $res->prefix ) : '';
 
-	$job_id       = $res->job_id;
-	$email_prefix = $res->prefix;
+	if ( ! $job_id || ! $email_prefix ) {
+		wp_send_json_error( [ 'error' => __( 'The AI service could not be reached, please try again later.', 'groundhogg' ) ] );
+	}
 
 	wp_send_json( [
 		'job_id' => $job_id,

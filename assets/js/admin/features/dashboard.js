@@ -487,16 +487,17 @@
         ])
       }
 
+      // plain text from groundhogg.io, see Welcome_Page::ajax_get_news(), escaped because MakeEl reads strings as HTML
       return Fragment(
-        State.items.slice(0, 5).map(item => makeEl('article', {
+        ( Array.isArray(State.items) ? State.items : [] ).slice(0, 5).map(item => makeEl('article', {
           style: {
             padding: '10px',
           },
         }, [
-          An({
+          item.image ? An({
             href  : item.link,
             target: '_blank',
-          }, Img({ src: item.yoast_head_json.og_image[0].url })),
+          }, Img({ src: item.image })) : null,
           H3({
             style: {
               marginTop: 10,
@@ -504,8 +505,8 @@
           }, An({
             href  : item.link,
             target: '_blank',
-          }, item.title.rendered)),
-          item.excerpt.rendered,
+          }, escHTML(item.title))),
+          Pg({}, escHTML(item.excerpt)),
         ])),
       )
     })
