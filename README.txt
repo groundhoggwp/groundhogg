@@ -6,7 +6,7 @@ Donate link: https://groundhogg.io/pricing/
 Requires at least: 6.9
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 4.14.3
+Stable tag: 4.14.4
 License: GPLv3
 License URI: https://www.gnu.org/licenses/gpl.md
 
@@ -333,6 +333,13 @@ You can purchase a premium plan for access to support and our premium add-ons & 
 You can report security bugs through the Patchstack Vulnerability Disclosure Program. The Patchstack team helps validate, triage and handle any security vulnerabilities. [Report a security vulnerability.]( https://patchstack.com/database/vdp/9e5fb9d9-417e-4ba2-a0bf-8b7529b7122b )
 
 == Changelog ==
+
+= 4.14.4 (2026-12-25) =
+* FIXED Updating the query of a scheduled broadcast saved it as empty.
+* SECURITY Hardened how database queries are built from the URL in admin tables. Credit: Santh, via Patchstack.
+* SECURITY Hardened how shortcodes are handled in emails and forms that show submitted values. Credit: Kang MinSeok (AhnLab), via Patchstack.
+* SECURITY Hardened which contact details merge tags can show. Credit: AndrewN, via Patchstack.
+* SECURITY Hardened how a broadcast's query is saved and read. Credit: Wordfence PRISM, via Wordfence.
 
 = 4.14.3 (2026-12-17) =
 * SECURITY Hardened how content from groundhogg.io is handled, like the dashboard news, notifications, library email templates and add-on update information.
