@@ -123,7 +123,7 @@ class Campaigns_Table extends Table {
 	 * @return string
 	 */
 	protected function column_description( $campaign ) {
-		return ! empty( $campaign->get_description() ) ? $campaign->get_description() : '&#x2014;';
+		return ! empty( $campaign->get_description() ) ? esc_html( $campaign->get_description() ) : '&#x2014;';
 	}
 
 	/**

@@ -318,7 +318,8 @@ class Query {
 
 				return $this->db->prepare( "DATE_FORMAT($column, $format)", $matches[2] );
 			},
-			"/^CAST\($column_regex as (SIGNED|UNSIGNED|DATE|TIME|INT|DATETIME|DECIMAL\([^)]+\))\)$/i" => function ( $matches ) {
+			// the size can only be numbers, anything else, like the start of a comment, would be part of the SQL
+			"/^CAST\($column_regex as (SIGNED|UNSIGNED|DATE|TIME|INT|DATETIME|DECIMAL\(\s*\d{1,2}\s*(?:,\s*\d{1,2}\s*)?\))\)$/i" => function ( $matches ) {
 				return sprintf( "CAST(%s as %s)", $this->sanitize_column( $matches[1] ), strtoupper( $matches[2] ) );
 			},
 			"/^DATE\(FROM_UNIXTIME\($column_regex\)\)$/i"                                             => function ( $matches ) {

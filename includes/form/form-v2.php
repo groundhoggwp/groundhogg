@@ -18,6 +18,7 @@ use function Groundhogg\array_to_atts;
 use function Groundhogg\blacklist_check;
 use function Groundhogg\current_contact_and_logged_in_user_match;
 use function Groundhogg\do_replacements;
+use function Groundhogg\do_replacements_before_shortcodes;
 use function Groundhogg\file_access_url;
 use function Groundhogg\format_custom_field;
 use function Groundhogg\get_array_var;
@@ -2067,12 +2068,13 @@ class Form_v2 extends Step {
 
 		$form .= '<div class="gh-form-fields">';
 
-		$form .= do_replacements( $this->get_field_html(), $this->contact ?: get_contactdata() );
+		// WordPress runs shortcodes on the form when it's in a block
+		$form .= do_replacements_before_shortcodes( $this->get_field_html(), $this->contact ?: get_contactdata() );
 
 		$form .= '</div>';
 
 		if ( ! empty( $this->hidden_fields ) ) {
-			$form .= do_replacements( $this->get_hidden_fields(), $this->contact ?: get_contactdata() );
+			$form .= do_replacements_before_shortcodes( $this->get_hidden_fields(), $this->contact ?: get_contactdata() );
 		}
 
 		// The language the form is shown in, except when an admin fills it in for a contact

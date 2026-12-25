@@ -28,7 +28,7 @@ use Groundhogg\Form\Fields\Time;
 use Groundhogg\Step;
 use function Groundhogg\admin_page_url;
 use function Groundhogg\array_to_atts;
-use function Groundhogg\do_replacements;
+use function Groundhogg\do_replacements_before_shortcodes;
 use function Groundhogg\encrypt;
 use function Groundhogg\form_errors;
 use function Groundhogg\get_array_var;
@@ -256,7 +256,7 @@ class Form implements \JsonSerializable {
 		}
 
 		$form .= '<div class="form-fields">';
-		$form .= do_shortcode( do_replacements( $this->step->get_meta( 'form' ) ) );
+		$form .= do_shortcode( do_replacements_before_shortcodes( $this->step->get_meta( 'form' ) ) );
 		$form .= '</div>';
 
 		$form .= '</form>';

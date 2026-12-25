@@ -5,6 +5,7 @@ namespace Groundhogg\DB;
 // Exit if accessed directly
 use Groundhogg\Broadcast;
 use Groundhogg\DB\Query\Where;
+use function Groundhogg\maybe_unserialize_data;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -140,13 +141,33 @@ class Broadcasts extends DB {
 	}
 
 	/**
+	 * Serialize the query the same as when adding, so a string that's already serialized is stored as a string
+	 *
+	 * @param int|array $row_id_or_where
+	 * @param array     $data
+	 * @param array     $where
+	 *
+	 * @return bool
+	 */
+	public function update( $row_id_or_where = 0, $data = [], $where = [] ) {
+
+		$data = array_change_key_case( $data );
+
+		if ( array_key_exists( 'query', $data ) ) {
+			$data['query'] = maybe_serialize( $data['query'] );
+		}
+
+		return parent::update( $row_id_or_where, $data, $where );
+	}
+
+	/**
 	 * @param $row_id
 	 *
 	 * @return object
 	 */
 	public function get( $row_id ) {
 		$data        = parent::get( $row_id );
-		$data->query = maybe_unserialize( $data->query );
+		$data->query = maybe_unserialize_data( $data->query );
 
 		return $data;
 	}

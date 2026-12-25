@@ -936,6 +936,15 @@ function get_request_query( $default = [], $force = [], $accepted_keys = [] ) {
 		unset( $query[ $key ] );
 	}
 
+	// The URL can filter a query, but not change what it selects or does. Any case, since DB::query() ignores it.
+	$structural = [ 'operation', 'data', 'select', 'func', 'distinct', 'groupby', 'group_by' ];
+
+	foreach ( array_keys( $query ) as $key ) {
+		if ( in_array( strtolower( trim( (string) $key ) ), $structural, true ) ) {
+			unset( $query[ $key ] );
+		}
+	}
+
 	$query = urldecode_deep( $query );
 
 	if ( $search = get_request_var( 's' ) ) {
@@ -1029,10 +1038,27 @@ function do_replacements( $content = '', $contact_id = 0, $context = 'html' ) {
 }
 
 /**
+ * Replace merge tags in HTML that shortcodes are run on afterwards, so none of the values can become part of one.
+ *
+ * Every square bracket in a value is encoded, because a shortcode can be split over the values of two merge tags.
+ * Only for HTML. In plain text, like a subject line, the encoded brackets would show.
+ *
+ * @param string      $content
+ * @param int|Contact $contact_id
+ *
+ * @return string
+ */
+function do_replacements_before_shortcodes( $content = '', $contact_id = 0 ) {
+	return Plugin::$instance->replacements->process_before_shortcodes( (string) $content, $contact_id );
+}
+
+/**
  * Replace merge tags in HTML someone else wrote, like post content, without letting them change its structure.
  *
  * Merge tags are only replaced inside a single run of text or a single attribute value,
  * and attribute values are escaped, see Html_Merge_Tags.
+ *
+ * WordPress runs shortcodes on post content after its blocks are rendered, so the values can't have brackets.
  *
  * @param string      $html
  * @param int|Contact $contact_id
@@ -1041,7 +1067,7 @@ function do_replacements( $content = '', $contact_id = 0, $context = 'html' ) {
  */
 function do_html_replacements( $html = '', $contact_id = 0 ) {
 	return Html_Merge_Tags::replace( (string) $html, function ( $piece ) use ( $contact_id ) {
-		return do_replacements( $piece, $contact_id );
+		return do_replacements_before_shortcodes( $piece, $contact_id );
 	} );
 }
 
@@ -6679,6 +6705,8 @@ function map_func_to_attr( &$arr, $key, $func ) {
  * an outer bracket pair — with nothing live left inside it — that becomes a brand new match on
  * the very next scan.
  *
+ * It only sees one value. When several values are printed in the same HTML, use encode_brackets().
+ *
  * @param mixed $value
  * @param bool  $html
  *
@@ -6715,6 +6743,35 @@ function escape_shortcodes( $value, $html = true ) {
 	} while ( $value !== $previous );
 
 	return $value;
+}
+
+/**
+ * Encode every square bracket in a value, or in every string in an array, for HTML that shortcodes are run on.
+ *
+ * Unlike escape_shortcodes() this also covers a shortcode split over two values, like "[gallery x" and "hello ]".
+ *
+ * @param mixed $value
+ *
+ * @return mixed
+ */
+function encode_brackets( $value ) {
+
+	if ( is_array( $value ) ) {
+		return array_map( __NAMESPACE__ . '\encode_brackets', $value );
+	}
+
+	return is_string( $value ) ? str_replace( [ '[', ']' ], [ '&#91;', '&#93;' ], $value ) : $value;
+}
+
+/**
+ * Like maybe_unserialize(), but never creates an object, for data that's only ever arrays and scalars.
+ *
+ * @param mixed $value
+ *
+ * @return mixed
+ */
+function maybe_unserialize_data( $value ) {
+	return is_serialized( $value ) ? @unserialize( trim( $value ), [ 'allowed_classes' => false ] ) : $value;
 }
 
 /**

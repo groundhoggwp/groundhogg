@@ -103,7 +103,7 @@ abstract class Input extends Field {
 	 */
 	public function get_value() {
 		if ( $this->should_auto_populate() ) {
-			return $this->get_data_from_contact( $this->get_name() );
+			return escape_shortcodes( $this->get_data_from_contact( $this->get_name() ) );
 		}
 
 		if ( Plugin::$instance->submission_handler->has_errors() ) {

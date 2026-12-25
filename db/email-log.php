@@ -59,7 +59,7 @@ class Email_Log extends DB {
 		}
 
 		// unserialize member vars
-		$obj = array_map( 'maybe_unserialize', get_object_vars( $obj ) );
+		$obj = array_map( 'Groundhogg\maybe_unserialize_data', get_object_vars( $obj ) );
 
 		// Cast back to object
 		return (object) $obj;

@@ -970,7 +970,7 @@ class Email extends Base_Object_With_Meta {
 
 			$before = $content;
 
-			$content = do_replacements(
+			$content = do_replacements_before_shortcodes(
 				$content,
 				$this->get_contact()
 			);
@@ -1055,7 +1055,12 @@ class Email extends Base_Object_With_Meta {
 
 		// Only decode the common HTML attribute encoding we expect from hrefs.
 		// Avoid broad URL normalization before signing.
-		$clean_url = trim( str_replace( '&amp;', '&', $clean_url ) );
+		// Brackets from merge tags are encoded, see encode_brackets(), and do_shortcode() pads the encoding with a 0.
+		$clean_url = trim( str_replace(
+			[ '&amp;', '&#91;', '&#093;', '&#091;', '&#93;' ],
+			[ '&', '[', ']', '[', ']' ],
+			$clean_url
+		) );
 
 		if ( is_url_excluded_from_tracking( $clean_url ) ) {
 			return sprintf( $replacement, esc_attr( $clean_url ) );

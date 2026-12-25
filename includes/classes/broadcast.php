@@ -118,7 +118,7 @@ class Broadcast extends Base_Object_With_Meta implements Event_Process {
 	 */
 	protected function post_setup() {
 
-		$this->query = maybe_unserialize( $this->query );
+		$this->query = maybe_unserialize_data( $this->query );
 
 		switch ( $this->get_broadcast_type() ) {
 			case self::TYPE_EMAIL:

@@ -828,6 +828,35 @@ class Replacements implements \JsonSerializable {
 	}
 
 	/**
+	 * Whether shortcodes are run on the result, see process_before_shortcodes()
+	 *
+	 * @var bool
+	 */
+	protected $before_shortcodes = false;
+
+	/**
+	 * Same as process(), for HTML that shortcodes are run on afterwards.
+	 *
+	 * Kept out of process() so that merge tags which call do_replacements() themselves don't turn it off.
+	 *
+	 * @param string           $content
+	 * @param int|bool|Contact $contact_id_or_email
+	 *
+	 * @return string
+	 */
+	public function process_before_shortcodes( string $content, $contact_id_or_email = false ) {
+
+		$previous                = $this->before_shortcodes;
+		$this->before_shortcodes = true;
+
+		try {
+			return $this->process( $content, $contact_id_or_email );
+		} finally {
+			$this->before_shortcodes = $previous;
+		}
+	}
+
+	/**
 	 * Process the codes based on the given contact ID
 	 *
 	 * @param string           $content
@@ -982,11 +1011,19 @@ class Replacements implements \JsonSerializable {
 	 * Delegates to the shared \Groundhogg\escape_shortcodes() (includes/functions.php), which is
 	 * also used outside this class wherever untrusted input reaches a do_shortcode() call.
 	 *
+	 * When shortcodes are run on the result, every bracket is encoded instead, because a shortcode
+	 * can be split over the values of two merge tags.
+	 *
 	 * @param mixed $value
 	 *
 	 * @return mixed
 	 */
 	public function escape_shortcodes( $value ) {
+
+		if ( $this->before_shortcodes && $this->context_is_html() ) {
+			return encode_brackets( $value );
+		}
+
 		return \Groundhogg\escape_shortcodes( $value, $this->context_is_html() );
 	}
 
@@ -1301,6 +1338,8 @@ class Replacements implements \JsonSerializable {
 				// a fully-resolved value cached during a verified/automation render into a later
 				// unverified/ambient one for the same contact.
 				$this->unverified_ambient_context ? 'unverified' : 'verified',
+				// brackets are encoded differently
+				$this->before_shortcodes ? 'before_shortcodes' : '',
 				md5serialize( $parts ),
 				cache_get_last_changed( 'groundhogg/replacements' )
 			] );
@@ -1398,11 +1437,14 @@ class Replacements implements \JsonSerializable {
 		// Try to access contact fields directly
 		$field     = str_starts_with( $code, '_' ) ? substr( $code, 1 ) : $code;
 		$cache_key = implode( ':', [
+			// values are escaped for the context
+			$this->get_context(),
 			$this->contact_id ?: 'anon',
 			// See the identical note in the registered-code branch above: verified and
 			// unverified renders must never share a cache entry.
 			$this->unverified_ambient_context ? 'unverified' : 'verified',
-			$field,
+			$this->before_shortcodes ? 'before_shortcodes' : '',
+			md5serialize( $field, $default ),
 			cache_get_last_changed( 'groundhogg/replacements' )
 		] );
 
@@ -1432,13 +1474,19 @@ class Replacements implements \JsonSerializable {
 
 		if ( $property = Properties::instance()->get_field( $field ) ) {
 			$text = display_custom_field( $property, $this->current_contact, false );
-		} else if ( property_exists( $this->get_current_contact(), $field ) ) {
-			$text = $this->get_current_contact()->$field;
+		} else if ( $field === 'ID' ) {
+			$text = $this->get_current_contact()->get_id();
+		} else if ( $field === '' || property_exists( $this->get_current_contact(), $field ) ) {
+			// Never read the contact's own properties by name. They're internal, and some are objects,
+			// like $owner, a WP_User with the owner's password hash.
+			$text = '';
 		} else {
 			$text = $this->get_current_contact()->get_meta( $field );
 		}
 
-		if ( is_array( $text ) || is_object( $text ) ) {
+		if ( is_object( $text ) ) {
+			$text = '';
+		} else if ( is_array( $text ) ) {
 			$text = wp_json_encode( $text );
 		}
 

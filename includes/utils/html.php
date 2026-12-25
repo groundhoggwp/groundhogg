@@ -863,7 +863,8 @@ class HTML {
 		$value = $a['value'];
 		unset( $a['value'] );
 
-		$html = $this->wrap( esc_html( $value ), 'textarea', $a );
+		// Shortcodes run on forms, and brackets in a textarea are text to them. They show the same encoded.
+		$html = $this->wrap( encode_brackets( esc_html( $value ) ), 'textarea', $a );
 
 		return apply_filters( 'groundhogg/html/textarea', $html, $a );
 

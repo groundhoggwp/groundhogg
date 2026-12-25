@@ -15,6 +15,7 @@ use WP_REST_Request;
 use WP_REST_Response;
 use WP_REST_Server;
 use function Groundhogg\list_broadcasts_archive;
+use function Groundhogg\maybe_unserialize_data;
 use function Groundhogg\sanitize_payload;
 
 // Exit if accessed directly
@@ -188,7 +189,7 @@ class Broadcasts_Api extends Base_Object_Api {
 		$queries = array_unique( wp_list_pluck( $query->get_results(), 'query' ) );
 		// make sure not keyed
 
-		$queries = array_values( array_map( fn( $query ) => maybe_unserialize( $query ), $queries ) );
+		$queries = array_values( array_filter( array_map( fn( $query ) => maybe_unserialize_data( $query ), $queries ), 'is_array' ) );
 		// only include queries that have filters
 
 		return self::SUCCESS_RESPONSE( ['queries' => $queries ] );

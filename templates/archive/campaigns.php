@@ -39,8 +39,8 @@ managed_page_head( __( 'Campaigns Archive', 'groundhogg' ), 'archive' );
 			return [
 				html()->e( 'a', [
 					'href' => managed_page_url( sprintf( '/campaigns/%s/', $campaign->get_slug() ) )
-				], $campaign->get_name() ),
-				$campaign->get_description()
+				], esc_html( $campaign->get_name() ) ),
+				esc_html( $campaign->get_description() )
 			];
 
 		}, $items );
