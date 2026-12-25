@@ -340,6 +340,7 @@ You can report security bugs through the Patchstack Vulnerability Disclosure Pro
 * SECURITY Hardened how shortcodes are handled in emails and forms that show submitted values. Credit: Kang MinSeok (AhnLab), via Patchstack.
 * SECURITY Hardened which contact details merge tags can show. Credit: AndrewN, via Patchstack.
 * SECURITY Hardened how a broadcast's query is saved and read. Credit: Wordfence PRISM, via Wordfence.
+* SECURITY Hardened how campaign names and descriptions are displayed.
 
 = 4.14.3 (2026-12-17) =
 * SECURITY Hardened how content from groundhogg.io is handled, like the dashboard news, notifications, library email templates and add-on update information.
