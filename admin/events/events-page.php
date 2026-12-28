@@ -581,13 +581,10 @@ class Events_Page extends Tabbed_Admin_Page {
 			$this->wp_die_no_access();
 		}
 
-		global $wpdb;
-
 		$events = get_db( 'event_queue' );
 
-		$time = time() - ( 5 * MINUTE_IN_SECONDS );
-		$wpdb->query( "UPDATE {$events->get_table_name()} SET claim = '' WHERE claim != '' AND time < $time" );
-		$wpdb->query( "UPDATE {$events->get_table_name()} SET status = 'complete' WHERE status = 'in_progress' AND time < $time" );
+		$events->release_stale_claims();
+		$events->resolve_interrupted_events();
 
 		$events->move_events_to_history( [
 			'status' => [ Event::COMPLETE, Event::SKIPPED, Event::FAILED ]
@@ -1121,9 +1118,29 @@ ORDER BY ID" );
 
 				$results = $wpdb->query( "
 UPDATE {$events->get_table_name()} 
-SET status = 'waiting', claim = '' 
-WHERE status IN ( 'in_progress', 'waiting' ) AND `time` $compare {$time}
+SET claim = '', time_claimed = 0
+WHERE status = 'waiting' AND `time` $compare {$time}
 ORDER BY ID" );
+
+				// These started already, so running them again could send the same thing twice
+				$interrupted = event_queue_db()->resolve_interrupted_events();
+
+				if ( $interrupted ) {
+					event_queue_db()->move_events_to_history( [
+						'status' => Event::FAILED
+					] );
+
+					$this->add_notice( 'interrupted', sprintf(
+						/* translators: %s: number of events */
+						_n(
+							'%s event was interrupted while it was running, so it may have been sent already. It\'s in the failed events, where you can retry it.',
+							'%s events were interrupted while they were running, so they may have been sent already. They\'re in the failed events, where you can retry them.',
+							$interrupted,
+							'groundhogg'
+						),
+						number_format_i18n( $interrupted )
+					), 'warning' );
+				}
 
 				$this->add_notice( 'success', $results ?
 					sprintf( '%s events have been rescheduled to run immediately!', number_format_i18n( $results ) ) :

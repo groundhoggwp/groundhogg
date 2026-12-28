@@ -221,7 +221,10 @@ class Event_Queue extends Supports_Errors {
 
 		self::set_is_processing( true );
 
-		while ( ! Limits::limits_exceeded() ){
+		// Whether what ran can still be recorded. If not stop right away, otherwise the same events could run again
+		$can_save = true;
+
+		while ( $can_save && ! Limits::limits_exceeded() ){
 
 			$events = $this->store->get_events( $this->max_events );
 
@@ -262,9 +265,16 @@ class Event_Queue extends Supports_Errors {
 				}
 
 				Limits::processed_action();
+
+				if ( ! $event->is_status_saved() ) {
+					$can_save = false;
+					break;
+				}
 			}
 
-			$this->store->release_events();
+			if ( $this->store->release_events() === false ) {
+				$can_save = false;
+			}
 
 			/**
 			 * When a batch of events is finished processing

@@ -90,25 +90,25 @@ class Cleanup_Actions {
 	}
 
 	/**
-	 * Automatically fix events that are not processed
+	 * Automatically fix events that are not processed.
+	 *
+	 * Events that never started go back in the queue. Ones that started might have been sent already, so most of them
+	 * fail instead, see Event_Queue::resolve_interrupted_events()
 	 *
 	 * @return void
 	 */
 	public function fix_unprocessed_events() {
 
-		$query = new Table_Query( 'event_queue' );
-		$query->where()
-		      ->in( 'status', [ Event::WAITING, Event::IN_PROGRESS ] ) // Event is waiting or in progress
-		      ->notEmpty( 'claim' ) // Claim is not empty, it should either be released or not in the queue anymore
-		      ->greaterThan( 'time_claimed', 0 )
-		      ->lessThanEqualTo( 'time_claimed', time() - ( 5 * MINUTE_IN_SECONDS ) ); // claimed more than 5 minutes ago
+		$queue = event_queue_db();
 
-		// release stale claim
-		$query->update( [
-			'status'       => Event::WAITING,
-			'claim'        => '',
-			'time_claimed' => 0,
-		] );
+		$queue->release_stale_claims();
+
+		// Move them now, so they're in the report of failed events
+		if ( $queue->resolve_interrupted_events() ) {
+			$queue->move_events_to_history( [
+				'status' => Event::FAILED
+			] );
+		}
 	}
 
 	/**

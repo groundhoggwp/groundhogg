@@ -3371,6 +3371,8 @@ function generate_contact_with_map( array $fields, array $map = [], array $submi
 		&$files,
 	] );
 
+	$is_new = false;
+
 	// one does not exist yet
 	if ( ! is_a_contact( $contact ) ) {
 
@@ -3383,7 +3385,12 @@ function generate_contact_with_map( array $fields, array $map = [], array $submi
 			}
 
 			// Either get an existing contact with this email or created a new one
-			$contact = new Contact( [ 'email' => $data['email'] ] );
+			$contact = new Contact( $data['email'] );
+
+			if ( ! $contact->exists() ) {
+				$contact = new Contact( [ 'email' => $data['email'] ] );
+				$is_new  = true;
+			}
 
 		} else if ( isset_not_empty( $data, 'user_id' ) ) {
 
@@ -3409,7 +3416,17 @@ function generate_contact_with_map( array $fields, array $map = [], array $submi
 	}
 
 	// Prevent sales reps from importing or making changes to existing contacts of which they are not assigned
-	if ( current_user_can( 'add_contacts' ) && ! current_user_can( 'edit_contact', $contact ) ) {
+	$can_edit = ! current_user_can( 'add_contacts' ) || current_user_can( 'edit_contact', $contact );
+
+	/**
+	 * Filter whether the contact can be changed.
+	 * For anything that runs for a user who isn't logged in at the time, like an import in the background.
+	 *
+	 * @param bool    $can_edit whether the contact can be changed
+	 * @param Contact $contact  the contact record
+	 * @param bool    $is_new   whether the contact was just created
+	 */
+	if ( ! apply_filters( 'groundhogg/generate_contact_with_map/can_edit', $can_edit, $contact, $is_new ) ) {
 		return false;
 	}
 

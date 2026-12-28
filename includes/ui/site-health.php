@@ -42,6 +42,7 @@ class Site_Health {
 
 		$direct = [
 			'event_queue'      => [ __( 'Automation is running on time', 'groundhogg' ), 'test_event_queue' ],
+			'queue_saving'     => [ __( 'Automation can save its progress', 'groundhogg' ), 'test_queue_saving' ],
 			'cron'             => [ __( 'Automation runs every minute', 'groundhogg' ), 'test_cron' ],
 			'email_sending'    => [ __( 'Email is being sent', 'groundhogg' ), 'test_email_sending' ],
 			'email_service'    => [ __( 'Email is sent with an email service', 'groundhogg' ), 'test_email_service' ],
@@ -206,6 +207,49 @@ class Site_Health {
 			admin_page_url( 'gh_tools', [ 'tab' => 'cron' ] )      => __( 'Set up the cron job', 'groundhogg' ),
 			admin_page_url( 'gh_events', [ 'tab' => 'manage' ] ) => __( 'Fix unprocessed events', 'groundhogg' ),
 		] );
+	}
+
+	/**
+	 * The queue stops when it can't save what it ran, because it could send the same thing again
+	 *
+	 * @return array
+	 */
+	public function test_queue_saving() {
+
+		$error = event_queue_db()->get_save_error();
+
+		if ( $error ) {
+			return $this->result( 'queue_saving', 'critical', __( 'The database can\'t save changes', 'groundhogg' ), $this->paragraphs(
+				__( 'Automation can\'t record which emails and flow steps already ran, so it may stop until this is fixed to avoid sending the same thing twice. Other parts of the site may not save either.', 'groundhogg' ),
+				__( 'The usual cause is a full disk on the database server, including the one it uses for temporary files. Ask your host to check the free space and the database\'s error log.', 'groundhogg' ),
+				/* translators: %s: error message from the database */
+				sprintf( __( 'The database said: %s', 'groundhogg' ), $error )
+			) );
+		}
+
+		$interrupted = event_queue_db()->count_interrupted();
+
+		if ( $interrupted ) {
+			return $this->result( 'queue_saving', 'recommended', __( 'Some automation was interrupted', 'groundhogg' ), $this->paragraphs(
+				sprintf(
+					/* translators: %s: number of events */
+					_n(
+						'%s event started but its result was never saved, so it may have been sent already.',
+						'%s events started but their results were never saved, so they may have been sent already.',
+						$interrupted,
+						'groundhogg'
+					),
+					number_format_i18n( $interrupted )
+				),
+				__( 'Within the hour, timers, tags and logic steps run again by themselves. Anything else is marked as failed, so nobody gets it twice, and can be retried from there. If this keeps happening, the server may be stopping the queue before it finishes, or its disk may be full.', 'groundhogg' )
+			), [
+				admin_page_url( 'gh_events', [ 'status' => Event::FAILED ] ) => __( 'View failed events', 'groundhogg' ),
+			] );
+		}
+
+		return $this->result( 'queue_saving', 'good', __( 'Automation can save its progress', 'groundhogg' ), $this->paragraphs(
+			__( 'What ran is recorded, so nothing is sent twice.', 'groundhogg' )
+		) );
 	}
 
 	/**

@@ -151,6 +151,11 @@ class Contacts_Api extends Base_Object_Api {
 
 				$existed = is_email_address_in_use( $item['email'] );
 
+				// skip contacts the user can't edit, the same as a bulk update
+				if ( $existed && ! current_user_can( 'edit_contact', $item['email'] ) ) {
+					continue;
+				}
+
 				try {
 					$contact = generate_contact_with_map( $item, [], [
 						'type' => 'api',
@@ -182,12 +187,23 @@ class Contacts_Api extends Base_Object_Api {
 			// get the email address
 			$email_address = get_array_var( $data, 'email' );
 
-			// skip if an email address was not provided
-			if ( ! $email_address ) {
+			// skip if a valid email address was not provided. An invalid one never counts as in use, but the database can
+			// still match it to a contact, for example when it only differs by a trailing space or an accent.
+			if ( ! is_string( $email_address ) || ! is_email( $email_address ) ) {
 				continue;
-			} // If the email address is in use, update the contact instead
-			else if ( is_email_address_in_use( $email_address ) ) {
+			}
+
+			$existed = is_email_address_in_use( $email_address );
+
+			// If the email address is in use, update the contact instead
+			if ( $existed ) {
 				$contact = new Contact( $email_address );
+
+				// skip contacts the user can't edit, the same as a bulk update
+				if ( ! current_user_can( 'edit_contact', $contact ) ) {
+					continue;
+				}
+
 				$contact->update( $data );
 			} // Otherwise, create the contact record
 			else {
@@ -199,7 +215,11 @@ class Contacts_Api extends Base_Object_Api {
 
 			$added[] = $contact;
 
-			$this->do_object_created_action( $contact );
+			if ( $existed ) {
+				$this->do_object_updated_action( $contact );
+			} else {
+				$this->do_object_created_action( $contact );
+			}
 		}
 
 		return self::SUCCESS_RESPONSE( [

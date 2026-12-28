@@ -335,7 +335,13 @@ You can report security bugs through the Patchstack Vulnerability Disclosure Pro
 == Changelog ==
 
 = 4.14.5 (2026-12-28) =
+* ADDED Site Health check and admin notice for when the database can't save which emails and flow steps already ran, for example because the server's disk is full.
+* TWEAK Emails, SMS and webhooks that are interrupted while sending are now marked as failed, so you can decide whether to retry them, instead of being sent again automatically. Timers, tags and logic steps still run again.
+* FIXED Emails could be sent to the same contacts over and over when the database couldn't save changes. The event queue now stops instead.
+* FIXED Events with a long error message were stuck as in progress.
+* FIXED Some emails rejected by a service that sends in batches, like SendGrid, were marked as complete.
 * SECURITY Hardened how email tracking links are checked and how links are displayed in reports. Credit: nguyentuan, via Patchstack.
+* SECURITY Hardened permission checks when adding or importing many contacts at once. Credit: Ipul.
 
 = 4.14.4 (2026-12-25) =
 * FIXED Updating the query of a scheduled broadcast saved it as empty.

@@ -479,9 +479,17 @@ There are three paths, all ending in `Step::update_meta()`:
   installed and pinging, WP cron is skipped), or from the heartbeat.
 - `run_queue()` → `process()` loop:
   - `Event_Store_V2::claim_events()` claims WAITING rows with `time <= now`, ordered by priority then ID;
-  - each event runs;
-  - claims are released;
+  - each event is moved from WAITING to IN_PROGRESS in one query that also checks the claim, and only runs if
+    that changed the row. If another process has it, it's skipped;
+  - claims are released, except on rows still IN_PROGRESS;
   - finished rows are moved to history.
+- **Nothing runs unless it's recorded first.** If a status can't be saved, the run stops
+  (`Event::is_status_saved()`), and the flow doesn't move on. Statuses are saved with plain queries in
+  `DB\Event_Queue::update()`, because `$wpdb->update()` fails when the database's temp disk is full.
+- **Interrupted events:** a row still IN_PROGRESS 30 minutes after it was claimed is resolved by the hourly
+  cleanup (`resolve_interrupted_events()`). Timers, tags and logic steps
+  (`groundhogg/event_queue/rerun_step_types`) run again. Everything else fails with the code `interrupted`,
+  because it may have been sent.
 - **PAUSED events are never claimed.** Limits: 50 events per batch (filterable) and a time limit.
 - `process_events( $contacts )` runs the queue for just those contacts (5s), e.g. right after a form
   submission.

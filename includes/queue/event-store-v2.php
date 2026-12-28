@@ -17,6 +17,16 @@ use function Groundhogg\generate_claim;
  */
 class Event_Store_V2 {
 
+	/**
+	 * How many times to try claiming events when other queries are in the way
+	 */
+	const CLAIM_ATTEMPTS = 3;
+
+	/**
+	 * MySQL errors that can go away by trying again: deadlock, lock wait timeout, and a row that changed since it was read
+	 */
+	const RETRY_ERRORS = [ 1213, 1205, 1020 ];
+
 	protected $claim;
 
 	/**
@@ -72,7 +82,14 @@ class Event_Store_V2 {
 			return [];
 		}
 
-		return $this->get_events_by_claim();
+		$events = $this->get_events_by_claim();
+
+		// They're claimed but couldn't be loaded, let another run have them
+		if ( empty( $events ) ) {
+			$this->release_events();
+		}
+
+		return $events;
 	}
 
 	/**
@@ -105,21 +122,21 @@ class Event_Store_V2 {
 			&$query
 		] );
 
-		$result = $query->update( [
-			'claim'        => $this->claim,
-			'time_claimed' => time()
-		] );
+		for ( $attempt = 1; $attempt <= self::CLAIM_ATTEMPTS; $attempt ++ ) {
 
-		// Deadlock maybe?
-		if ( $result === false ) {
-			global $wpdb;
-			$wpdb->print_error( 'Restarting transaction after deadlock' );
+			$result = $query->update( [
+				'claim'        => $this->claim,
+				'time_claimed' => time()
+			] );
 
-			return $this->claim_events( $count );
+			// Other errors, like a full disk, won't go away by trying again
+			if ( $result !== false || ! $this->can_retry() ) {
+				break;
+			}
 		}
 
-		// No rows affected
-		if ( $result === 0 ) {
+		// It failed or no rows were affected
+		if ( ! $result ) {
 			return false;
 		}
 
@@ -127,15 +144,34 @@ class Event_Store_V2 {
 	}
 
 	/**
-	 * Release waiting events that have a claim from the event store.
+	 * Whether the query that just failed might work if it's tried again
 	 *
 	 * @return bool
+	 */
+	protected function can_retry() {
+		global $wpdb;
+
+		if ( $wpdb->dbh instanceof \mysqli ) {
+			return in_array( mysqli_errno( $wpdb->dbh ), self::RETRY_ERRORS, true );
+		}
+
+		return (bool) preg_match( '/deadlock|lock wait timeout/i', $wpdb->last_error );
+	}
+
+	/**
+	 * Release the events that have our claim, whether they ran or not.
+	 *
+	 * Events that are still in progress keep it, because their result couldn't be saved. The claim says when they started,
+	 * see Event_Queue::resolve_interrupted_events()
+	 *
+	 * @return bool|int false if the query failed
 	 */
 	public function release_events() {
 
 		$query = new Table_Query( 'event_queue' );
 		$query->where()
-		      ->equals( 'claim', $this->claim );
+		      ->equals( 'claim', $this->claim )
+		      ->notEquals( 'status', Event::IN_PROGRESS );
 
 		return $query->update( [
 			'claim'        => '',

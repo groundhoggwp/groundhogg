@@ -40,6 +40,7 @@ class Notices {
 		add_action( 'admin_notices', [ $this, 'pre_notices' ] );
 		add_action( 'admin_notices', [ $this, 'notices' ] );
 		add_action( 'admin_notices', [ $this, 'user_notices' ] );
+		add_action( 'admin_notices', [ $this, 'queue_saving_notice' ] );
 		add_action( 'admin_notices', [ $this, 'notification_banners' ] );
 
 		add_action( 'admin_init', [ $this, 'dismiss_notices' ] );
@@ -116,6 +117,39 @@ class Notices {
 		}
 
 		update_user_meta( get_current_user_id(), 'groundhogg_notices', $notices );
+	}
+
+	/**
+	 * Tell admins when the event queue can't save what it ran.
+	 *
+	 * It's checked and printed right here instead of being stored, because storing anything might not work either.
+	 *
+	 * @return void
+	 */
+	public function queue_saving_notice() {
+
+		if ( ! is_admin_groundhogg_page() || ! current_user_can( 'administrator' ) ) {
+			return;
+		}
+
+		// only remember when it's fine, so the notice is gone as soon as it's fixed
+		if ( get_transient( 'gh_queue_saving_ok' ) ) {
+			return;
+		}
+
+		$result = Plugin::instance()->site_health->test_queue_saving();
+
+		if ( $result['status'] === 'good' ) {
+			set_transient( 'gh_queue_saving_ok', 1, 5 * MINUTE_IN_SECONDS );
+
+			return;
+		}
+
+		$this->print_notice( [
+			'code'    => 'queue-saving',
+			'type'    => $result['status'] === 'critical' ? 'error' : 'warning',
+			'message' => '<p><b>' . esc_html( $result['label'] ) . '</b></p>' . $result['description'] . $result['actions'],
+		] );
 	}
 
 	public function init() {

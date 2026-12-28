@@ -97,6 +97,322 @@ class Event_Queue extends DB {
 	}
 
 	/**
+	 * How many bytes fit in error_code and error_message, which are tinytext
+	 */
+	const MAX_ERROR_BYTES = 255;
+
+	/**
+	 * A claim is given up on after this long, in seconds. Events that didn't start yet can go to another process.
+	 */
+	const STALE_CLAIM_AFTER = 5 * MINUTE_IN_SECONDS;
+
+	/**
+	 * An event that is still in progress this long after it was claimed was interrupted, in seconds.
+	 */
+	const INTERRUPTED_AFTER = 30 * MINUTE_IN_SECONDS;
+
+	/**
+	 * Flow steps that can safely run again when they were interrupted, because running them twice does the same as once.
+	 * Everything else, like emails, SMS and webhooks, might reach someone twice.
+	 */
+	const RERUN_STEP_TYPES = [
+		// timers
+		'delay_timer',
+		'date_timer',
+		'advanced_timer',
+		'field_timer',
+		// tags
+		'apply_tag',
+		'remove_tag',
+		// logic
+		'if_else',
+		'evergreen_sequence',
+		'logic_jump',
+		'logic_loop',
+		'logic_skip',
+		'logic_stop',
+		'split_path',
+		'split_test',
+		'timer_skip',
+		'weighted_distribution',
+	];
+
+	/**
+	 * IDs of the events this process started, by table because every site in a network has its own
+	 *
+	 * @var array<string, array<int, true>>
+	 */
+	protected $started = [];
+
+	/**
+	 * Cut a string so it fits in one of the error columns, without cutting a character in half.
+	 * Saving is refused altogether when it's too long.
+	 *
+	 * @param mixed $text
+	 *
+	 * @return string
+	 */
+	protected function fit_error( $text ): string {
+
+		$text = (string) $text;
+
+		if ( strlen( $text ) <= self::MAX_ERROR_BYTES ) {
+			return $text;
+		}
+
+		$text = substr( $text, 0, self::MAX_ERROR_BYTES );
+
+		// drop a character that lost its last bytes
+		return preg_replace( '/(?:[\xC0-\xDF]|[\xE0-\xEF][\x80-\xBF]{0,1}|[\xF0-\xF7][\x80-\xBF]{0,2})\z/', '', $text );
+	}
+
+	/**
+	 * Save changes to an event with a plain query.
+	 *
+	 * $wpdb->update() looks up the table's columns first, which needs a temp file on the database server. When its temp
+	 * disk is full that fails and nothing is saved, while queries that claim events still work. That's how the same
+	 * events can run over and over.
+	 *
+	 * @param int   $id
+	 * @param array $data  column => value
+	 * @param array $where column => value the event must still have
+	 *
+	 * @return int|false the number of rows changed, false if the query failed
+	 */
+	protected function save_event( int $id, array $data, array $where = [] ) {
+
+		global $wpdb;
+
+		$formats = $this->get_columns();
+		$set     = [];
+		$match   = [ $wpdb->prepare( 'ID = %d', $id ) ];
+
+		foreach ( [ 'error_code', 'error_message' ] as $column ) {
+			if ( isset( $data[ $column ] ) ) {
+				$data[ $column ] = $this->fit_error( $data[ $column ] );
+			}
+		}
+
+		// phpcs:disable WordPress.DB.PreparedSQL, WordPress.DB.PreparedSQLPlaceholders -- names and formats of our own columns
+
+		foreach ( array_intersect_key( $data, $formats ) as $column => $value ) {
+			$set[] = $wpdb->prepare( "`$column` = {$formats[$column]}", $value );
+		}
+
+		foreach ( array_intersect_key( $where, $formats ) as $column => $value ) {
+			$match[] = $wpdb->prepare( "`$column` = {$formats[$column]}", $value );
+		}
+
+		$result = $wpdb->query( "UPDATE {$this->table_name} SET " . implode( ', ', $set ) . ' WHERE ' . implode( ' AND ', $match ) );
+
+		// phpcs:enable WordPress.DB.PreparedSQL, WordPress.DB.PreparedSQLPlaceholders
+
+		return $result === false ? false : (int) $result;
+	}
+
+	/**
+	 * Update an event by its ID with a plain query, see save_event(). Anything else is updated like in other tables.
+	 *
+	 * @param int|string|array $row_id_or_where
+	 * @param array            $data
+	 * @param array            $where
+	 *
+	 * @return bool
+	 */
+	public function update( $row_id_or_where = 0, $data = [], $where = [] ) {
+
+		if ( empty( $data ) || ! is_numeric( $row_id_or_where ) ) {
+			return parent::update( $row_id_or_where, $data, $where );
+		}
+
+		$id    = absint( $row_id_or_where );
+		$where = [ $this->get_primary_key() => $id ];
+		$data  = array_intersect_key( array_change_key_case( $data ), $this->get_columns() );
+
+		do_action( 'groundhogg/db/pre_update/' . $this->get_object_type(), $where, $data );
+
+		$data = apply_filters( 'groundhogg/db/pre_update/' . $this->get_object_type(), $data, $where );
+
+		if ( empty( $data ) || $this->save_event( $id, $data ) === false ) {
+			return false;
+		}
+
+		// put back in the queue on purpose, so it can start again
+		if ( isset( $data['status'] ) && $data['status'] === Event::WAITING ) {
+			unset( $this->started[ $this->table_name ][ $id ] );
+		}
+
+		$this->cache_set_last_changed();
+
+		do_action( 'groundhogg/db/post_update/' . $this->get_object_type(), $where );
+
+		return true;
+	}
+
+	/**
+	 * Record that an event is about to run. Only when this returns 1 is it safe to run it.
+	 *
+	 * @param int    $id
+	 * @param string $claim the claim it was loaded with
+	 *
+	 * @return int|false 1 if it's ours to run, 0 if another process has it or it isn't waiting anymore, false if that
+	 *                   couldn't be saved
+	 */
+	public function start_event( int $id, string $claim ) {
+
+		// We started this one before and nobody put it back, so what we saved about it was lost
+		if ( isset( $this->started[ $this->table_name ][ $id ] ) ) {
+			return false;
+		}
+
+		$started = $this->save_event( $id, [ 'status' => Event::IN_PROGRESS ], [
+			'status' => Event::WAITING,
+			'claim'  => $claim,
+		] );
+
+		if ( $started === 1 ) {
+			$this->started[ $this->table_name ][ $id ] = true;
+			$this->cache_set_last_changed();
+		}
+
+		return $started;
+	}
+
+	/**
+	 * Release claimed events that never started, because the process that claimed them is gone
+	 *
+	 * @return int|false the number of events released
+	 */
+	public function release_stale_claims() {
+
+		global $wpdb;
+
+		$result = $wpdb->query( $wpdb->prepare(
+			"UPDATE {$this->table_name} SET claim = '', time_claimed = 0 WHERE status = %s AND claim != '' AND time_claimed <= %d",
+			Event::WAITING,
+			time() - self::STALE_CLAIM_AFTER
+		) );
+
+		$this->cache_set_last_changed();
+
+		return $result;
+	}
+
+	/**
+	 * SQL that is true for events that started and never finished.
+	 *
+	 * Older versions released events that were still in progress, so without a claim there's no telling when they
+	 * started. Those get a day from when they were scheduled.
+	 *
+	 * @return string
+	 */
+	protected function interrupted_sql(): string {
+		global $wpdb;
+
+		return $wpdb->prepare(
+			"status = %s AND ( ( claim != '' AND time_claimed <= %d ) OR ( claim = '' AND time <= %d ) )",
+			Event::IN_PROGRESS,
+			time() - self::INTERRUPTED_AFTER,
+			time() - DAY_IN_SECONDS
+		);
+	}
+
+	/**
+	 * The number of events that started and never finished
+	 *
+	 * @return int
+	 */
+	public function count_interrupted(): int {
+		global $wpdb;
+
+		return absint( $wpdb->get_var( "SELECT COUNT(*) FROM {$this->table_name} WHERE " . $this->interrupted_sql() ) );
+	}
+
+	/**
+	 * Try what the queue needs to keep track of what it ran: looking up the columns of a table, which needs a temp file on
+	 * the database server, and writing.
+	 *
+	 * @return string the database's error, empty if everything works
+	 */
+	public function get_save_error(): string {
+
+		global $wpdb;
+
+		$suppress = $wpdb->suppress_errors();
+		$error    = '';
+
+		$queries = [
+			"SHOW FULL COLUMNS FROM {$this->table_name}",
+			$wpdb->prepare(
+				"INSERT INTO {$wpdb->options} (option_name, option_value, autoload) VALUES ('gh_queue_write_test', %d, 'no') ON DUPLICATE KEY UPDATE option_value = %d",
+				time(),
+				time()
+			),
+		];
+
+		foreach ( $queries as $query ) {
+			if ( $wpdb->query( $query ) === false ) {
+				$error = $wpdb->last_error ?: 'Unknown database error';
+				break;
+			}
+		}
+
+		$wpdb->suppress_errors( $suppress );
+
+		return $error;
+	}
+
+	/**
+	 * Deal with events that started and never finished. There's no way to know how far they got, so steps that are safe to
+	 * run twice go back in the queue, and the rest fail so nobody gets the same thing again. A person can retry those.
+	 *
+	 * @return int the number of events that failed
+	 */
+	public function resolve_interrupted_events(): int {
+
+		global $wpdb;
+
+		$interrupted = $this->interrupted_sql();
+
+		/**
+		 * Filter the types of flow steps that run again when they were interrupted, instead of failing
+		 *
+		 * @param string[] $step_types only add types that do the same when they run twice
+		 */
+		$types = array_filter( (array) apply_filters( 'groundhogg/event_queue/rerun_step_types', self::RERUN_STEP_TYPES ) );
+
+		// Without a claim it's from an older version, which moved the contact to the next step even though this one wasn't
+		// saved as complete. Running it again would move them twice.
+		if ( ! empty( $types ) ) {
+
+			$steps        = get_db( 'steps' )->get_table_name();
+			$placeholders = implode( ',', array_fill( 0, count( $types ), '%s' ) );
+
+			$wpdb->query( $wpdb->prepare(
+				"UPDATE {$this->table_name} SET status = %s, claim = '', time_claimed = 0
+				WHERE $interrupted AND claim != '' AND event_type = %d AND step_id IN ( SELECT ID FROM $steps WHERE step_type IN ( $placeholders ) )",
+				array_merge( [ Event::WAITING, Event::FUNNEL ], array_values( $types ) )
+			) );
+		}
+
+		$message = $this->fit_error( __( 'Interrupted before the result could be saved, so it may have been sent already. Check before retrying.', 'groundhogg' ) );
+
+		// the time is when it failed, so it's in the next report of failed events
+		$sql = "UPDATE {$this->table_name} SET status = %s, error_code = 'interrupted', error_message = %s, time = %d, claim = '', time_claimed = 0 WHERE $interrupted";
+
+		$failed = $wpdb->query( $wpdb->prepare( $sql, Event::FAILED, $message, time() ) );
+
+		// a translated message can be refused when columns can't be looked up
+		if ( $failed === false ) {
+			$failed = $wpdb->query( $wpdb->prepare( $sql, Event::FAILED, '', time() ) );
+		}
+
+		$this->cache_set_last_changed();
+
+		return absint( $failed );
+	}
+
+	/**
 	 * How long a move waits for another one to finish before going ahead anyway, in seconds.
 	 */
 	const MOVE_LOCK_TIMEOUT = 15;

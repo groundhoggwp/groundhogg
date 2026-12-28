@@ -68,6 +68,18 @@ class Event extends Base_Object {
 	protected $db_name = 'events';
 
 	/**
+	 * How many times to try saving the result of an event that ran
+	 */
+	const SAVE_ATTEMPTS = 3;
+
+	/**
+	 * Whether the last status couldn't be saved, see is_status_saved()
+	 *
+	 * @var bool
+	 */
+	protected $status_not_saved = false;
+
+	/**
 	 * Event constructor.
 	 *
 	 * @param int    $identifier_or_args
@@ -441,6 +453,68 @@ class Event extends Base_Object {
 	}
 
 	/**
+	 * Whether the status in the queue is the one this event has. If not the database has a problem, and the queue should
+	 * stop because it can't keep track of what already ran.
+	 *
+	 * @return bool
+	 */
+	public function is_status_saved() {
+		return ! $this->status_not_saved;
+	}
+
+	/**
+	 * Log that the status couldn't be saved. The PHP error log is used because the database might not be working.
+	 *
+	 * @param string $status
+	 *
+	 * @return void
+	 */
+	protected function log_status_not_saved( $status ) {
+		if ( function_exists( 'error_log' ) ) {
+			global $wpdb;
+			error_log( sprintf( 'Groundhogg: could not save status "%s" for event %d, so the event queue stopped. %s', $status, $this->get_id(), $wpdb->last_error ) );
+		}
+	}
+
+	/**
+	 * Save the result of an event. In the queue it's tried a few times, because the event already ran.
+	 *
+	 * @param array $data
+	 *
+	 * @return bool
+	 */
+	protected function save_result( array $data ) {
+
+		if ( $this->db_name !== 'event_queue' ) {
+			return $this->update( $data );
+		}
+
+		for ( $attempt = 1; $attempt <= self::SAVE_ATTEMPTS; $attempt ++ ) {
+
+			if ( $this->update( $data ) ) {
+				$this->status_not_saved = false;
+
+				return true;
+			}
+
+			// The message might be what can't be saved, e.g. invalid characters. The status matters more
+			if ( ! empty( $data['error_message'] ) ) {
+				$data['error_message'] = '';
+				continue;
+			}
+
+			if ( $attempt < self::SAVE_ATTEMPTS ) {
+				usleep( 100000 * $attempt );
+			}
+		}
+
+		$this->status_not_saved = true;
+		$this->log_status_not_saved( $data['status'] );
+
+		return false;
+	}
+
+	/**
 	 * Run the event
 	 *
 	 * Wrapper function for the step call in WPGH_Step
@@ -460,7 +534,15 @@ class Event extends Base_Object {
 
 		do_action( 'groundhogg/event/run/before', $this );
 
-		$this->in_progress();
+		// Never run it unless it's recorded that we're about to, otherwise it could run again
+		if ( ! $this->in_progress() ) {
+
+			if ( ! $this->is_status_saved() ) {
+				return new WP_Error( 'status_not_saved', 'The event was not run because its status could not be saved.' );
+			}
+
+			return new WP_Error( 'not_waiting', 'This event was taken by another process or is not waiting anymore.' );
+		}
 
 		// No step or not contact?
 		if ( ! $step || ! $this->get_contact() || ! $this->get_contact()->exists() ) {
@@ -474,8 +556,16 @@ class Event extends Base_Object {
 			}
 		}
 
+		// Mailers that send in batches set the result of the email that fills the batch here, don't replace it.
+		// It's waiting if it was put back in the queue, e.g. because of a sending limit.
+		if ( ! $this->is_status_saved() || in_array( $this->get_status(), [ self::FAILED, self::WAITING ], true ) ) {
+
+			if ( ! is_wp_error( $result ) ) {
+				$result = $this->has_errors() ? $this->get_last_error() : new WP_Error( 'failed', 'The event failed while it was running.' );
+			}
+		}
 		// skipped
-		if ( $result === false ){
+		elseif ( $result === false ){
 
 			// Update the error code details with the reason this event was skipped
 			$this->skip( [
@@ -495,6 +585,11 @@ class Event extends Base_Object {
 		else {
 
 			$this->complete();
+		}
+
+		// Don't move the contact along unless the result is saved
+		if ( ! $this->is_status_saved() && ! is_wp_error( $result ) ) {
+			$result = new WP_Error( 'status_not_saved', 'The event ran but its status could not be saved.' );
 		}
 
 		if ( ! is_wp_error( $result ) && method_exists( $step, 'run_after' ) ) {
@@ -588,7 +683,7 @@ class Event extends Base_Object {
 			$args['error_message'] = $this->get_last_error()->get_error_message();
 		}
 
-		$updated = $this->update( $args );
+		$updated = $this->save_result( $args );
 
 		do_action( 'groundhogg/event/failed', $this, $this->get_last_error() );
 
@@ -601,21 +696,55 @@ class Event extends Base_Object {
 	public function skip( $args = [] ) {
 		do_action( 'groundhogg/event/skipped', $this );
 
-		return $this->update( array_merge( [
+		return $this->save_result( array_merge( [
 			'status'         => self::SKIPPED,
 			'time_scheduled' => time(),
 		], $args ) );
 	}
 
 	/**
-	 * Mark the event as skipped
+	 * Mark the event as in progress.
+	 *
+	 * In the queue this only works if the event is still waiting and still has the claim it was loaded with.
+	 *
+	 * @return bool whether it's recorded, if not the event must not run
 	 */
 	public function in_progress() {
 		do_action( 'groundhogg/event/in_progress', $this );
 
-		return $this->update( [
+		$data = [
 			'status' => self::IN_PROGRESS
-		] );
+		];
+
+		if ( $this->db_name !== 'event_queue' ) {
+			return $this->update( $data );
+		}
+
+		$old_data = $this->data;
+
+		/** This action is documented in includes/classes/base-object.php */
+		do_action( "groundhogg/{$this->get_object_type()}/pre_update", $this->get_id(), $data, $this, $old_data );
+
+		$started = $this->get_db()->start_event( $this->get_id(), (string) $this->get_claim() );
+
+		if ( $started !== 1 ) {
+
+			$this->status_not_saved = $started === false;
+
+			if ( $this->status_not_saved ) {
+				$this->log_status_not_saved( self::IN_PROGRESS );
+			}
+
+			return false;
+		}
+
+		$this->status_not_saved = false;
+		$this->setup_object( (object) array_merge( $old_data, $data ) );
+
+		/** This action is documented in includes/classes/base-object.php */
+		do_action( "groundhogg/{$this->get_object_type()}/post_update", $this->get_id(), $data, $this, $old_data );
+
+		return true;
 	}
 
 	/**
@@ -667,7 +796,7 @@ class Event extends Base_Object {
 
 		do_action( 'groundhogg/event/complete', $this );
 
-		return $this->update( [
+		return $this->save_result( [
 			'status'        => self::COMPLETE,
 			'time'          => time(),
 			'micro_time'    => micro_seconds(),

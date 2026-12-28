@@ -230,7 +230,7 @@ class Import_Contacts extends Task {
 			if ( $this->skipped > 0 ) {
 				$message .= ' ' . sprintf(
 					/* translators: %s: number of rows */
-						_n( '%s row was skipped because it had no valid email address or contact to update.', '%s rows were skipped because they had no valid email address or contact to update.', $this->skipped, 'groundhogg' ),
+						_n( '%s row was skipped because it had no valid email address, or no contact that you can edit.', '%s rows were skipped because they had no valid email address, or no contact that you can edit.', $this->skipped, 'groundhogg' ),
 						bold_it( _nf( $this->skipped ) )
 					);
 			}
@@ -254,6 +254,14 @@ class Import_Contacts extends Task {
 		};
 
 		add_filter( 'groundhogg/contact/can_link_to_user', $can_link, 10, 2 );
+
+		// For the same reason, only contacts that whoever started the import can edit are updated. A new contact might
+		// belong to the primary owner, but it came from this import.
+		$can_edit = function ( $can, $contact, $is_new ) {
+			return $can && ( $is_new || user_can( $this->user_id, 'edit_contact', $contact ) );
+		};
+
+		add_filter( 'groundhogg/generate_contact_with_map/can_edit', $can_edit, 10, 3 );
 
 		foreach ( $items as $item ) {
 
@@ -304,6 +312,7 @@ class Import_Contacts extends Task {
 		}
 
 		remove_filter( 'groundhogg/contact/can_link_to_user', $can_link, 10 );
+		remove_filter( 'groundhogg/generate_contact_with_map/can_edit', $can_edit, 10 );
 
 		$this->batch ++;
 
