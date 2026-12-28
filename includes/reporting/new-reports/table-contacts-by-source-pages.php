@@ -49,7 +49,7 @@ class Table_Contacts_By_Source_Pages extends Base_Table_Report {
 		foreach ( $totals as $path => $total ) {
 
 			$data[] = [
-				html()->wrap( $path, 'a', [
+				html()->wrap( esc_html( $path ), 'a', [
 					'href'   => $path,
 					'target' => '_blank',
 				] ),

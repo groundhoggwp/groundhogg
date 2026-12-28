@@ -352,11 +352,12 @@ class Tracking {
 
 		// Set below for the branches that actually verify the contact_id/event_id they end up
 		// with — either a cryptographic signature, or (the signature-changed fallback, and the
-		// legacy click format, which never had a signature) confirming the exact URL appears in
-		// the real, regenerated email content, which isn't producible without knowing a real
-		// contact_id/event_id pair. Left false for the legacy 'open' pixel format below, which
-		// reads contact_id/event_id straight from the query string with no verification of any
-		// kind — not proof of identity, just correlation an attacker could as easily guess.
+		// legacy click format, which never had a signature) confirming the exact link is one that
+		// the regenerated email makes for that contact and event. It has to be a link the email
+		// made, its text being in the content proves nothing: {first} is in the content too. Left
+		// false for the legacy 'open' pixel format below, which reads contact_id/event_id straight
+		// from the query string with no verification of any kind — not proof of identity, just
+		// correlation an attacker could as easily guess.
 		$verified_by_signature = false;
 
 		try {
@@ -380,8 +381,8 @@ class Tracking {
 
 					// todo check against the email log?
 
-					// let's check the payload against the generated content itself
-					// in the event the signature changes, we can test against the actual content
+					// let's check the payload against the links of the generated content
+					// in the event the signature changes, we can test against the actual links
 					$event = get_event_by_queued_id( $event_id );
 
 					if ( ! $event || ! $event->exists() ){
@@ -392,9 +393,9 @@ class Tracking {
 					$email = $event->get_email();
 					$email->set_contact( $contact_id );
 					$email->set_event( $event );
-					$generated_content = $email->build();
+					$email->build();
 
-					if ( ! str_contains( $generated_content, $encoded_payload ) ){
+					if ( ! $email->has_tracking_payload( $id_payload ) ){
 						$this->invalid_link_screen();
 						return;
 					}
@@ -412,7 +413,7 @@ class Tracking {
 
 				// todo check against the email log?
 
-				// if we have a legacy tracking link, let's check against the content
+				// if we have a legacy tracking link, let's check against the links of the content
 				$contact_id = absint( get_query_var( 'contact_id' ) );
 				$event_id   = absint( get_query_var( 'event_id' ) );
 				$target_url = get_query_var( 'target_url' );
@@ -430,16 +431,16 @@ class Tracking {
 				// make sure using the legacy tracking link format
 				$email->use_legacy_tracking_links();
 
-				$generated_content = $email->build();
+				$email->build();
 
-				// rebuild our tracking link url from the provided data
-				$legacy_tracking_url = sprintf( 'c/%s/%s/%s',
+				// rebuild the payload from the provided data
+				$payload = implode( '|', [
+					$target_url,
 					dechex( $contact_id ),
 					dechex( $event_id ),
-					base64url_encode( $target_url )
-				);
+				] );
 
-				if ( ! str_contains( $generated_content, $legacy_tracking_url ) ){
+				if ( ! $email->has_tracking_payload( $payload ) ){
 					$this->invalid_link_screen();
 					return;
 				}
@@ -1185,7 +1186,7 @@ class Tracking {
 		/* track every click as an open */
 		$this->email_opened();
 
-		$target   = $this->get_target_url();
+		$target   = esc_url_raw( $this->get_target_url() );
 		$activity = track_event_activity( $event, Activity::EMAIL_CLICKED, [], [
 			'referer'      => $target,
 			'referer_hash' => generate_referer_hash( $target ),

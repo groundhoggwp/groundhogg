@@ -87,7 +87,7 @@ class Table_Email_Links_Clicked extends Base_Table_Report {
 				'label'    => html()->e( 'a', [
 					'href'   => $url,
 					'target' => '_blank'
-				], preg_replace( '@https?://(?:www\.)?@', '', $url ) ),
+				], esc_html( preg_replace( '@https?://(?:www\.)?@', '', $url ) ) ),
 				'contacts' => contact_filters_link( _nf( $contacts ), $this->contact_filters( $url ), $contacts ),
 				'clicks'   => _nf( $clicks ),
 				'orderby'  => [

@@ -74,6 +74,13 @@ class Email extends Base_Object_With_Meta {
 	protected $_use_legacy_tracking_links = false;
 
 	/**
+	 * The payloads of the tracking links that the last build() made
+	 *
+	 * @var string[]
+	 */
+	protected $tracking_payloads = [];
+
+	/**
 	 * Return the DB instance that is associated with items of this type.
 	 *
 	 * @return Emails
@@ -575,6 +582,8 @@ class Email extends Base_Object_With_Meta {
 			dechex( $this->get_contact()->get_id() ),
 			dechex( $this->get_event()->get_id( true ) ),
 		] );
+
+		$this->tracking_payloads[] = $payload;
 
 		return managed_page_url( sprintf(
 			'o/%s.%s',
@@ -1094,6 +1103,14 @@ class Email extends Base_Object_With_Meta {
 		$contact_id_hex = dechex( $this->get_contact()->get_id() );
 		$event_id_hex   = dechex( $this->get_event()->get_id( true ) );
 
+		$payload = implode( '|', [
+			$clean_url,
+			$contact_id_hex,
+			$event_id_hex,
+		] );
+
+		$this->tracking_payloads[] = $payload;
+
 		if ( $this->_use_legacy_tracking_links ) {
 			$tracking_url = managed_page_url( sprintf(
 				'c/%s/%s/%s',
@@ -1105,12 +1122,6 @@ class Email extends Base_Object_With_Meta {
 			return sprintf( $replacement, esc_url( $tracking_url ) );
 		}
 
-		$payload = implode( '|', [
-			$clean_url,
-			$contact_id_hex,
-			$event_id_hex,
-		] );
-
 		$signature = compute_signature( $payload, 16 );
 
 		$tracking_url = managed_page_url( sprintf(
@@ -1120,6 +1131,20 @@ class Email extends Base_Object_With_Meta {
 		) );
 
 		return sprintf( $replacement, esc_url( $tracking_url ) );
+	}
+
+	/**
+	 * Whether the last build() made a tracking link with this payload.
+	 *
+	 * Use this to check a link that has no valid signature. Don't search the built content for the link instead, because
+	 * merge tags like {first} put text in there that the contact chose.
+	 *
+	 * @param string $payload url|contact|event, the ids are in hexadecimal
+	 *
+	 * @return bool
+	 */
+	public function has_tracking_payload( string $payload ): bool {
+		return in_array( $payload, $this->tracking_payloads, true );
 	}
 
 	/**
@@ -1269,6 +1294,8 @@ class Email extends Base_Object_With_Meta {
 	 * @return string
 	 */
 	public function build() {
+
+		$this->tracking_payloads = [];
 
 		disable_emojis();
 

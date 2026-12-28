@@ -57,7 +57,7 @@ class Table_Contacts_By_Lead_Source extends Base_Table_Report {
 		foreach ( $totals as $domain => $total ) {
 
 			$data[] = [
-				html()->wrap( $domain, 'a', [
+				html()->wrap( esc_html( $domain ), 'a', [
 					'href'   => $domain,
 					'target' => '_blank',
 				] ),

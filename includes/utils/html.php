@@ -372,7 +372,7 @@ class HTML {
 	/**
 	 * Wrap arbitraty HTML in another element
 	 *
-	 * @param string $content
+	 * @param string $content HTML that is output as it is, use esc_html() on text
 	 * @param string $e
 	 * @param array  $atts
 	 *
@@ -410,7 +410,7 @@ class HTML {
 	 *
 	 * @param string $tag
 	 * @param array  $atts
-	 * @param string $content
+	 * @param string $content HTML that is output as it is, use esc_html() on text
 	 * @param bool   $self_closing
 	 * @param bool   $echo
 	 *
