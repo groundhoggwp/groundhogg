@@ -2,6 +2,7 @@
 
 namespace Groundhogg;
 
+use Groundhogg\Admin\Funnels\Simulator;
 use Groundhogg\DB\Query\Table_Query;
 use Groundhogg\Queue\Event_Queue;
 use Groundhogg\Utils\DateTimeHelper;
@@ -1262,6 +1263,108 @@ class Replacements implements \JsonSerializable {
 	}
 
 	/**
+	 * Codes with a value that doesn't depend on the current email, event or flow, so what's cached for a contact can be
+	 * used in all of their emails.
+	 *
+	 * Any other code is cached for the current email and event only, see get_event_scope(). That's the default because an
+	 * add-on's code might use the event, like its args, and core can't tell. An add-on can add its codes that don't.
+	 *
+	 * Deliberately NOT here:
+	 * - {unsubscribe_url}, {confirmation_url} and {confirmation_link}, which have the ID of the event in the link
+	 * - {files} and {auto_login_url}, which only have a permissions key in the link while sending
+	 * - {redact}, which has to add the text to the redactor again for every event
+	 * - the {post_*} codes, which are in the language that the email is built in
+	 * - 'nested' codes, like {owner_signature}, which can have any other code in them
+	 *
+	 * @return string[]
+	 */
+	protected function event_independent_codes() {
+		return apply_filters( 'groundhogg/replacements/event_independent_codes', [
+			'id',
+			'first',
+			'first_name',
+			'first_initial',
+			'last',
+			'last_name',
+			'last_initial',
+			'full_name',
+			'username',
+			'email',
+			'phone',
+			'phone_ext',
+			'mobile_phone',
+			'line1',
+			'line2',
+			'city',
+			'state',
+			'zip_code',
+			'country',
+			'country_code',
+			'address',
+			'ip_address',
+			'time_zone',
+			'birthday',
+			'upcoming_birthday',
+			'website',
+			'tag_names',
+			'meta',
+			'andList',
+			'orList',
+			'ol',
+			'ul',
+			'profile_picture',
+			'optin_status',
+			'user',
+			'owner',
+			'owner_first_name',
+			'owner_last_name',
+			'owner_email',
+			'owner_phone',
+			'business_name',
+			'business_phone',
+			'business_address',
+			'site_url',
+			'date',
+			'local_date',
+			'GET',
+			'groundhogg_day_quote',
+			'substr',
+			'urlencode',
+			'html_context',
+			'plain_context',
+		] );
+	}
+
+	/**
+	 * Identifies the email, event and flow that codes are currently being replaced for.
+	 *
+	 * More than one email for the same contact can be built in the same process, and with a persistent object cache in
+	 * different ones, so this is in the cache key of any code that's not in event_independent_codes().
+	 *
+	 * @return string
+	 */
+	protected function get_event_scope() {
+
+		// The args are what get_event_arg() reads, and can change while the event runs. The queued ID tells an event in
+		// the history table from one in the queue with the same ID.
+		$identify = function ( $event ) {
+			return $event instanceof Event ? [ $event->get_id(), $event->get_queued_id(), $event->args ] : false;
+		};
+
+		$email = the_email();
+		$flow  = the_funnel();
+
+		return md5serialize( [
+			(bool) is_sending(),
+			$email ? $email->get_id() : false,
+			$email ? $identify( $email->get_event() ) : false,
+			Event_Queue::is_processing() ? $identify( event_queue()->get_current_event() ) : false,
+			Simulator::is_simulating() ? Simulator::get_event_args() : false,
+			$flow ? $flow->get_id() : false,
+		] );
+	}
+
+	/**
 	 * For an unverified ambient session, look up a field's value among the Submissions this same
 	 * browser has itself made (Tracking::get_current_session_submission_ids()) rather than the
 	 * real contact record. Looks up the SUBMISSION'S OWN raw meta (get_all_meta()) — not
@@ -1340,6 +1443,8 @@ class Replacements implements \JsonSerializable {
 				$this->unverified_ambient_context ? 'unverified' : 'verified',
 				// brackets are encoded differently
 				$this->before_shortcodes ? 'before_shortcodes' : '',
+				// the contact's next email can't use a link or data that's from this one
+				in_array( $code, $this->event_independent_codes(), true ) ? '' : $this->get_event_scope(),
 				md5serialize( $parts ),
 				cache_get_last_changed( 'groundhogg/replacements' )
 			] );

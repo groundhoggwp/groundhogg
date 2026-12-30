@@ -72,6 +72,15 @@ class Simulator {
 	}
 
 	/**
+	 * Get all the event args of the simulation
+	 *
+	 * @return array
+	 */
+	public static function get_event_args() {
+		return self::$event_args;
+	}
+
+	/**
 	 * Whether the simulator is running or not
 	 *
 	 * @var bool
