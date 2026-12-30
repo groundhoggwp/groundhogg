@@ -1094,6 +1094,57 @@ class Tracking {
 	}
 
 	/**
+	 * Whether a URL is the one of an image that tracks opens, see Email::get_open_tracking_src()
+	 *
+	 * Only what comes after the managed page is looked at, because an email can be older than the current domain or name
+	 * of the managed page, and the image can be behind the proxy of an email client.
+	 *
+	 * @param string $url
+	 *
+	 * @return bool
+	 */
+	public static function is_open_tracking_url( string $url ): bool {
+
+		// o/<payload>.<signature>, and the payload has to be one of an open since anyone can have a file in a folder named o
+		if ( preg_match( '@/o/([\w-]+)\.[\w-]+/?$@', $url, $matches ) ) {
+			return (bool) preg_match( '/^o\|[0-9a-f]+\|[0-9a-f]+$/i', (string) base64url_decode( $matches[1] ) );
+		}
+
+		// legacy, o/<contact>/<event> and before that tracking/email/open/...
+		return (bool) preg_match( '@/o/[0-9a-f]+/[0-9a-f]+/?$|/tracking/email/open/@i', $url );
+	}
+
+	/**
+	 * Stop the images that track opens from loading in the HTML of an email that was sent.
+	 *
+	 * Use this for any email that is shown to someone other than the contact, like the ones in the email log, otherwise
+	 * reading it is recorded as an open by the contact.
+	 *
+	 * @param string $html
+	 *
+	 * @return string
+	 */
+	public static function remove_open_tracking_images( string $html ): string {
+
+		if ( stripos( $html, '<img' ) === false ) {
+			return $html;
+		}
+
+		$processor = new \WP_HTML_Tag_Processor( $html );
+
+		while ( $processor->next_tag( 'img' ) ) {
+
+			$src = $processor->get_attribute( 'src' );
+
+			if ( is_string( $src ) && self::is_open_tracking_url( trim( $src ) ) ) {
+				$processor->remove_attribute( 'src' );
+			}
+		}
+
+		return $processor->get_updated_html();
+	}
+
+	/**
 	 * When an email is opened this function will be called at the INIT stage
 	 */
 	public function email_opened() {

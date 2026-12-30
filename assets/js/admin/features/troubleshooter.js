@@ -1225,36 +1225,54 @@
           id       : 'submit-ticket',
           type     : 'button',
           className: 'gh-button primary medium',
-          onClick  : e => {
+          onClick  : async e => {
 
-            const button = e.currentTarget
-            button.disabled = true
-            const { stop } = loadingDots(button)
+            const release = hold(e.currentTarget)
 
-            ajax({
-              action: 'groundhogg_submit_support_ticket',
-              ...ticket,
-            }).then(r => {
+            let r
 
-              stop()
+            try {
+              r = await ajax({
+                action: 'groundhogg_submit_support_ticket',
+                ...ticket,
+              })
+            }
+            catch (err) {
+              // the request failed, or what came back isn't JSON, like the page WordPress shows for a critical error
+              console.error(err)
+            }
 
-              if (r.success) {
-                dialog({ message: __('Ticket sent!', 'groundhogg') })
-                go('ticket-sent')
-                return
-              }
+            release()
 
-              switch (r.data[0].code) {
-                case 'license_check_failed':
-                  dialog({ message: __('Your license is invalid.', 'groundhogg'), type: 'error' })
-                  go('invalid-license')
-                  break
-                case 'UNABLE_TO_CREATE_TICKET':
-                  button.disabled = false
-                  dialog({ message: __('Unable to created ticket. Try again in a bit.', 'groundhogg'), type: 'error' })
-                  break
-              }
-            })
+            if (r?.success) {
+              dialog({ message: __('Ticket sent!', 'groundhogg') })
+              go('ticket-sent')
+              return
+            }
+
+            // there might not be one, WordPress answers with 0 when nothing handled the request
+            const error = r?.data?.[0]
+
+            switch (error?.code) {
+              case 'license_check_failed':
+                dialog({ message: __('Your license is invalid.', 'groundhogg'), type: 'error' })
+                go('invalid-license')
+                break
+              case 'UNABLE_TO_CREATE_TICKET':
+                dialog({ message: __('Unable to created ticket. Try again in a bit.', 'groundhogg'), type: 'error' })
+                break
+              default:
+                dialog({
+                  message: [
+                    // after a timeout the ticket could have been sent, so it doesn't say that it wasn't
+                    __('We couldn\'t confirm that your ticket was sent. What you entered is still here, so you can try again.', 'groundhogg'),
+                    error?.message ? `<br><code>${ escHTML(error.message) }</code>` : '',
+                  ].join(''),
+                  type   : 'error',
+                  ttl    : 10000,
+                })
+                break
+            }
           },
         }, Bold({}, __('Submit Ticket', 'groundhogg')))),
       ],

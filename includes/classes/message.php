@@ -4,6 +4,7 @@ namespace Groundhogg\Classes;
 
 use Groundhogg\Base_Object;
 use Groundhogg\Pii;
+use Groundhogg\Tracking;
 use Groundhogg\Utils\DateTimeHelper;
 use WP_Error;
 use function Groundhogg\create_object_from_type;
@@ -900,7 +901,14 @@ class Message extends Base_Object {
 		// stored in UTC, DateTimeHelper reads a date as being in the time zone of the site
 		$timestamp = ( new \DateTime( $this->date_created, new \DateTimeZone( 'UTC' ) ) )->getTimestamp();
 
-		return array_merge( parent::get_as_array(), [
+		$array = parent::get_as_array();
+
+		// a reply can quote an email that we sent, and reading the reply isn't opening that email
+		if ( isset( $array['data']['content'] ) ) {
+			$array['data']['content'] = Tracking::remove_open_tracking_images( (string) $array['data']['content'] );
+		}
+
+		return array_merge( $array, [
 			'timestamp' => $timestamp,
 			'preview'   => Pii::is_restricted() ? Pii::REDACTED : $this->get_preview(),
 			'i18n'      => [
