@@ -340,6 +340,9 @@ You can report security bugs through the Patchstack Vulnerability Disclosure Pro
 * FIXED Emails could be sent to the same contacts over and over when the database couldn't save changes. The event queue now stops instead.
 * FIXED Events with a long error message were stuck as in progress.
 * FIXED Some emails rejected by a service that sends in batches, like SendGrid, were marked as complete.
+* FIXED The email log showed emails as sent when a service that sends in batches rejected them.
+* FIXED An email sent right after the event queue finished, like a notification, could get lost when a service that sends in batches was used.
+* FIXED Failed, skipped and cancelled emails were counted as sent in broadcast and flow email reports. Broadcasts now show how many failed, with a link to see why.
 * SECURITY Hardened how email tracking links are checked and how links are displayed in reports. Credit: nguyentuan, via Patchstack.
 * SECURITY Hardened permission checks when adding or importing many contacts at once. Credit: Ipul.
 

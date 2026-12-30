@@ -358,6 +358,15 @@ class Broadcasts_Table extends WP_List_Table {
 			], $stats['sent'] > 0 )
 		);
 
+		if ( ! empty( $stats['failed'] ) ) {
+			$html .= sprintf(
+				"%s: <strong>%s</strong><br/>",
+				esc_html_x( "Failed", 'stats', 'groundhogg' ),
+				// with the errors, and where they can be retried
+				html()->a( $broadcast->get_failed_events_url(), _nf( $stats['failed'] ) )
+			);
+		}
+
 		// Can only check opens if email. No open tracking for SMS
 		if ( $broadcast->is_email() ) {
 

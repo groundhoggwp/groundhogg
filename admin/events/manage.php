@@ -279,7 +279,7 @@ $count_unprocessed = event_queue_db()->count_unprocessed();
         </div>
         <div class="inside">
             <p><b><?php esc_html_e( 'Cancelled/Skipped/Failed Events', 'groundhogg' ); ?></b></p>
-            <p><?php kses_e( __( 'You can safely purge <b>cancelled</b>, <b>skipped</b>, and <b>failed</b> event logs to free up some space as they do not affect reporting and are primarily used for debugging purposes.',
+            <p><?php kses_e( __( 'You can safely purge <b>cancelled</b>, <b>skipped</b>, and <b>failed</b> event logs to free up some space as they are primarily used for debugging purposes. Reports are not affected, except that broadcasts will no longer show how many emails failed.',
 					'groundhogg' ) ); ?></p>
 			<?php html( 'a', [
 				'href'  => action_url( 'purge', [ 'status' => 'purgeable' ] ),

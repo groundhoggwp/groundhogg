@@ -997,6 +997,7 @@ class Contact_Query extends Table_Query {
 			'email_id'      => 0,
 			'funnel_id'     => 0,
 			'step_id'       => 0,
+			'status'        => Event::COMPLETE,
 			'count'         => 1,
 			'count_compare' => 'greater_than_or_equal_to'
 		] );
@@ -1004,13 +1005,21 @@ class Contact_Query extends Table_Query {
 		$funnel_id = absint( $filter['funnel_id'] );
 		$step_id   = absint( $filter['step_id'] );
 		$email_id  = absint( $filter['email_id'] );
+		$status    = $filter['status'];
 
-		$eventQuery = new Table_Query( 'events' );
+		// Only emails that went out are received, unless the ones that failed or are still waiting are asked for
+		if ( ! in_array( $status, [ Event::FAILED, Event::WAITING ], true ) ) {
+			$status = Event::COMPLETE;
+		}
+
+		// Events move to the history when they're done
+		$eventQuery = new Table_Query( $status === Event::WAITING ? 'event_queue' : 'events' );
 
 		$eventQuery->setSelect( 'contact_id', [ 'COUNT(ID)', 'sent' ] )
 		           ->setGroupby( 'contact_id' )
 		           ->where()
-		           ->equals( 'event_type', $funnel_id === 1 ? Event::BROADCAST : Event::FUNNEL );
+		           ->equals( 'event_type', $funnel_id === 1 ? Event::BROADCAST : Event::FUNNEL )
+		           ->equals( 'status', $status );
 
 		Filters::timestamp( 'time', $filter, $eventQuery->where );
 

@@ -24,6 +24,7 @@ trait Broadcast_Stats {
 		if ( ! $broadcast ) {
 			return [
 				'sent'         => 0,
+				'failed'       => 0,
 				'opened'       => 0,
 				'clicked'      => 0,
 				'unsubscribed' => 0
@@ -34,14 +35,18 @@ trait Broadcast_Stats {
 		// ended up in the history table twice can't make the sent count too high.
 		$eventQuery = new Table_Query( 'events' );
 		$eventQuery->add_safe_column( 'COUNT(DISTINCT(contact_id))' );
-		$eventQuery->setSelect( 'COUNT(DISTINCT(contact_id))' )
+		$eventQuery->setSelect( 'status', [ 'COUNT(DISTINCT(contact_id))', 'total' ] )
+		           ->setGroupby( 'status' )
 		           ->where()
 		           ->equals( 'event_type', Event::BROADCAST )
 		           ->equals( 'funnel_id', Broadcast::FUNNEL_ID )
-		           ->equals( 'step_id', $broadcast->get_id() );
+		           ->equals( 'step_id', $broadcast->get_id() )
+		           ->in( 'status', [ Event::COMPLETE, Event::FAILED ] );
 
-		$sent  = absint( $eventQuery->get_var() );
-		$opens = 0;
+		$events = $eventQuery->get_results();
+		$sent   = absint( get_array_var( find_object( $events, [ 'status' => Event::COMPLETE ] ), 'total', 0 ) );
+		$failed = absint( get_array_var( find_object( $events, [ 'status' => Event::FAILED ] ), 'total', 0 ) );
+		$opens  = 0;
 
 		$activityQuery = new Table_Query( 'activity' );
 		$activityQuery->setGroupby( 'activity_type' );
@@ -75,6 +80,7 @@ trait Broadcast_Stats {
 
 		return [
 			'sent'         => $sent,
+			'failed'       => $failed,
 			'opened'       => $opens,
 			'clicked'      => $clicked,
 			'unsubscribed' => $unsubscribed

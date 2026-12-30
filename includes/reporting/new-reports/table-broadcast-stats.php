@@ -52,6 +52,7 @@ class Table_Broadcast_Stats extends Base_Table_Report {
 
 		[
 			'sent'         => $sent,
+			'failed'       => $failed,
 			'opened'       => $opened,
 			'clicked'      => $clicked,
 			'unsubscribed' => $unsubscribed
@@ -86,6 +87,10 @@ class Table_Broadcast_Stats extends Base_Table_Report {
 						]
 					]
 				], $sent )
+			],
+			! $failed ? false : [
+				'label' => esc_html_x( 'Failed', 'stats', 'groundhogg' ),
+				'data'  => html()->a( $broadcast->get_failed_events_url(), _nf( $failed ) )
 			],
 			$broadcast->is_sms() ? false : [
 				'label' => esc_html_x( 'Opens', 'stats', 'groundhogg' ),

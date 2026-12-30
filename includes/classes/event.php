@@ -80,6 +80,13 @@ class Event extends Base_Object {
 	protected $status_not_saved = false;
 
 	/**
+	 * ID of the log of the email this event sent, until its result is known. See Email_Logger::event_failed_callback()
+	 *
+	 * @var int
+	 */
+	protected $email_log_id = 0;
+
+	/**
 	 * Event constructor.
 	 *
 	 * @param int    $identifier_or_args
@@ -453,6 +460,22 @@ class Event extends Base_Object {
 	}
 
 	/**
+	 * @return int
+	 */
+	public function get_email_log_id() {
+		return $this->email_log_id;
+	}
+
+	/**
+	 * @param int $log_id
+	 *
+	 * @return void
+	 */
+	public function set_email_log_id( $log_id ) {
+		$this->email_log_id = absint( $log_id );
+	}
+
+	/**
 	 * Whether the status in the queue is the one this event has. If not the database has a problem, and the queue should
 	 * stop because it can't keep track of what already ran.
 	 *
@@ -578,6 +601,9 @@ class Event extends Base_Object {
 
 			/* handle event failure */
 			$this->add_error( $result );
+
+			// An email that failed right away was logged as failed already. If it wasn't, it's something else that failed
+			$this->set_email_log_id( 0 );
 
 			$this->fail();
 		}

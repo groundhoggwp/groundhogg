@@ -457,9 +457,9 @@ class Event_Queue extends DB {
 	/**
 	 * Move events from the queue to the history table
 	 *
-	 * Safe to run from several processes at once, and again over the same rows. Every queue run ends with a move of all
-	 * the finished events in the table, not only the ones it ran, and the queue runs from WP-Cron, gh-cron.php, the
-	 * heartbeat and when a contact's events are processed right away, so moves overlap. The copy and the delete are two
+	 * Safe to run from several processes at once, and again over the same rows. Every queue run ends with a move, which
+	 * can include events of other runs, and the queue runs from WP-Cron, gh-cron.php, the heartbeat and when a contact's
+	 * events are processed right away, so moves overlap. The copy and the delete are two
 	 * statements, and a second move that copied the rows before the first one deleted them added every event to the
 	 * history table twice. Now:
 	 *
@@ -472,6 +472,48 @@ class Event_Queue extends DB {
 	 * @param string $relationship
 	 */
 	public function move_events_to_history( $where = [], $relationship = 'OR' ) {
+		$this->move_to_history( $this->generate_where( $where, $relationship ) );
+	}
+
+	/**
+	 * Move events that are done to the history table, at the end of a queue run.
+	 *
+	 * Mailers that send in batches complete an event before its email is sent, and fail it if the email is rejected. That
+	 * only works while the event is still in the queue. So the complete events of other runs are left for those runs to
+	 * move, unless they're so old that their run must have died.
+	 *
+	 * @param int[] $event_ids the events that this run processed
+	 *
+	 * @return void
+	 */
+	public function move_finished_to_history( array $event_ids = [] ) {
+
+		global $wpdb;
+
+		// the time of a complete event is when it ran
+		$ours = $wpdb->prepare( 'time <= %d', time() - self::INTERRUPTED_AFTER );
+
+		if ( ! empty( $event_ids ) ) {
+			$ours .= ' OR ID IN (' . implode( ',', wp_parse_id_list( $event_ids ) ) . ')';
+		}
+
+		$this->move_to_history( $wpdb->prepare(
+			"status IN ( %s, %s, %s ) OR ( status = %s AND ( $ours ) )", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- only integers
+			Event::SKIPPED,
+			Event::FAILED,
+			Event::CANCELLED,
+			Event::COMPLETE
+		) );
+	}
+
+	/**
+	 * See move_events_to_history()
+	 *
+	 * @param string $where SQL for which events to move
+	 *
+	 * @return void
+	 */
+	protected function move_to_history( string $where ) {
 
 		global $wpdb;
 
@@ -499,11 +541,9 @@ class Event_Queue extends DB {
 		$history_columns = implode( ',', array_values( $column_map ) );
 		$queue_columns   = implode( ',', array_keys( $column_map ) );
 
-		$where = $this->generate_where( $where, $relationship );
-
 		$locked = $this->get_move_lock();
 
-		// phpcs:disable WordPress.DB.PreparedSQL -- table names, column names and a where clause built by generate_where()
+		// phpcs:disable WordPress.DB.PreparedSQL -- table names, column names and a where clause that is prepared already
 
 		// Copy the events to the history table, apart from any that are there already
 		$wpdb->query( "INSERT INTO $events ($history_columns)

@@ -72,6 +72,10 @@ class Broadcast_Schema extends Schema {
 							'description' => __( 'Send events still queued.', 'groundhogg' ),
 						],
 						'sent'             => [ 'type' => 'integer' ],
+						'failed'           => [
+							'type'        => 'integer',
+							'description' => __( 'Contacts it could not be sent to, not included in sent.', 'groundhogg' ),
+						],
 						'opened'           => [ 'type' => 'integer' ],
 						'clicked'          => [ 'type' => 'integer' ],
 						'unsubscribed'     => [ 'type' => 'integer' ],
@@ -139,6 +143,7 @@ class Broadcast_Schema extends Schema {
 			$data['stats'] = [
 				'waiting'          => intval( $report['waiting'] ?? 0 ),
 				'sent'             => $sent,
+				'failed'           => intval( $report['failed'] ?? 0 ),
 				'opened'           => $opened,
 				'clicked'          => $clicked,
 				'unsubscribed'     => $unsub,

@@ -932,6 +932,9 @@ class Broadcast extends Base_Object_With_Meta implements Event_Process {
 
 			// immediately then set it to sending
 			$this->update( [ 'status' => 'sending' ] );
+
+			// it might have been sent before, if failed events are retried
+			$this->clear_cached_report_data();
 		}
 
 		if ( ! self::$sent_hook_set ) {
@@ -953,7 +956,87 @@ class Broadcast extends Base_Object_With_Meta implements Event_Process {
 
 	protected $report_data = [];
 
+	/**
+	 * Change this when the numbers are counted in another way, so cached ones are counted again.
+	 *
+	 * 2: sent doesn't include failed, skipped and cancelled events
+	 */
+	const REPORT_VERSION = 2;
+
 	use Broadcast_Stats;
+
+	/**
+	 * Whether any of the broadcast's events are still in the queue. They only count once they're in the history.
+	 *
+	 * Paused events can stay there forever. When they do run the cached report is cleared, see run().
+	 *
+	 * @return bool
+	 */
+	protected function has_events_in_queue() {
+		return get_db( 'event_queue' )->count( [
+			'step_id'    => $this->get_id(),
+			'funnel_id'  => self::FUNNEL_ID,
+			'event_type' => Event::BROADCAST,
+			'status'     => [ Event::WAITING, Event::IN_PROGRESS, Event::COMPLETE, Event::FAILED, Event::SKIPPED, Event::CANCELLED ],
+		] ) > 0;
+	}
+
+	/**
+	 * The broadcasts that events in the history belong to
+	 *
+	 * @param array $query which events, see Table_Query::set_query_params()
+	 *
+	 * @return int[]
+	 */
+	public static function get_ids_by_events( array $query ) {
+
+		$events = new Table_Query( 'events' );
+		$events->set_query_params( $query );
+		$events->where()->equals( 'event_type', Event::BROADCAST );
+		$events->setSelect( 'step_id' )->setGroupby( 'step_id' )->setOrderby( 'step_id' );
+
+		return wp_parse_id_list( wp_list_pluck( $events->get_results(), 'step_id' ) );
+	}
+
+	/**
+	 * Count the failed events of broadcasts again, after some were purged or are retried.
+	 *
+	 * The rest of a cached report stays, because it can't be counted again if old events were deleted.
+	 *
+	 * @param int[] $broadcast_ids
+	 *
+	 * @return void
+	 */
+	public static function refresh_failed_counts( array $broadcast_ids ) {
+
+		foreach ( $broadcast_ids as $broadcast_id ) {
+
+			$broadcast = new Broadcast( $broadcast_id );
+			$cached    = $broadcast->exists() ? $broadcast->get_meta( 'cached_report_data' ) : false;
+
+			// Reports of older versions don't have the number of failed events
+			if ( ! is_array( $cached ) || ! isset( $cached['failed'] ) ) {
+				continue;
+			}
+
+			$cached['failed'] = $broadcast->get_broadcast_stats()['failed'];
+
+			$broadcast->update_meta( 'cached_report_data', $cached );
+		}
+	}
+
+	/**
+	 * Whether there's any history left of the broadcast, old events can be deleted
+	 *
+	 * @return bool
+	 */
+	protected function has_event_history() {
+		return get_db( 'events' )->count( [
+			'step_id'    => $this->get_id(),
+			'funnel_id'  => self::FUNNEL_ID,
+			'event_type' => Event::BROADCAST,
+		] ) > 0;
+	}
 
 	/**
 	 * @return array
@@ -966,10 +1049,22 @@ class Broadcast extends Base_Object_With_Meta implements Event_Process {
 		}
 
 		$cached_report_data = $this->get_meta( 'cached_report_data' );
-		if ( ! empty( $cached_report_data ) ) {
-			$this->report_data = $cached_report_data;
+		if ( ! empty( $cached_report_data ) && is_array( $cached_report_data ) ) {
 
-			return $this->report_data;
+			$version = absint( get_array_var( $cached_report_data, 'version' ) );
+			unset( $cached_report_data['version'] );
+
+			// Count again if it's from an older version, unless the events are gone and it's all that's left
+			if ( $version === self::REPORT_VERSION || ( get_array_var( $cached_report_data, 'sent' ) && ! $this->has_event_history() ) ) {
+				$this->report_data = array_merge( [ 'failed' => 0 ], $cached_report_data );
+
+				// Save it in the current format, so the history isn't looked at again next time
+				if ( $version !== self::REPORT_VERSION ) {
+					$this->update_meta( 'cached_report_data', array_merge( $this->report_data, [ 'version' => self::REPORT_VERSION ] ) );
+				}
+
+				return $this->report_data;
+			}
 		}
 
 		$data = [];
@@ -988,12 +1083,28 @@ class Broadcast extends Base_Object_With_Meta implements Event_Process {
 			$data       = array_merge( $data, $stats_data );
 		}
 
-		// lets cached the broadcasts results
-		$this->update_meta( 'cached_report_data', $data );
+		// Only cache the final results, otherwise a partial count could stay
+		if ( $this->is_sent() && ! $this->has_events_in_queue() ) {
+			$this->update_meta( 'cached_report_data', array_merge( $data, [ 'version' => self::REPORT_VERSION ] ) );
+		}
 
 		$this->report_data = $data;
 
 		return $data;
+	}
+
+	/**
+	 * Where to see the events that failed, why, and retry them
+	 *
+	 * @return string
+	 */
+	public function get_failed_events_url() {
+		return admin_page_url( 'gh_events', [
+			'status'     => Event::FAILED,
+			'event_type' => Event::BROADCAST,
+			'funnel_id'  => self::FUNNEL_ID,
+			'step_id'    => $this->get_id(),
+		] );
 	}
 
 	public function clear_cached_report_data() {

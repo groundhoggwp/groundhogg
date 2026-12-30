@@ -482,7 +482,12 @@ There are three paths, all ending in `Step::update_meta()`:
   - each event is moved from WAITING to IN_PROGRESS in one query that also checks the claim, and only runs if
     that changed the row. If another process has it, it's skipped;
   - claims are released, except on rows still IN_PROGRESS;
-  - finished rows are moved to history.
+  - the current event and contact go back to what they were before the run, usually nothing, so an email sent
+    from here on isn't part of an event;
+  - `groundhogg/queue/processed_events` fires, where mailers that send in batches send their last one and
+    report the results;
+  - finished rows are moved to history (`move_finished_to_history()`). COMPLETE rows of other runs stay in the
+    queue for 30 minutes, because an email in a batch can still be rejected after its event is COMPLETE.
 - **Nothing runs unless it's recorded first.** If a status can't be saved, the run stops
   (`Event::is_status_saved()`), and the flow doesn't move on. Statuses are saved with plain queries in
   `DB\Event_Queue::update()`, because `$wpdb->update()` fails when the database's temp disk is full.

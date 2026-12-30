@@ -15,6 +15,7 @@ trait Funnel_Email_Stats {
 		$eventQuery = new Table_Query( 'events' );
 		$eventQuery->where()
 		           ->equals( 'event_type', Event::FUNNEL )
+		           ->equals( 'status', Event::COMPLETE )
 		           ->equals( 'funnel_id', $this->get_funnel_id() )
 		           ->equals( 'step_id', $this->get_step_id() )
 		           ->in( 'email_id', $this->get_email_ids() )

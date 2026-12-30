@@ -219,7 +219,41 @@ class Event_Queue extends Supports_Errors {
 			$this->store = new Event_Store_V2();
 		}
 
+		// Something an event does can run the queue for a contact right away, so this can be a run within a run
+		$was_processing   = self::is_processing();
+		$previous_event   = $this->current_event;
+		$previous_contact = $this->current_contact;
+
 		self::set_is_processing( true );
+
+		try {
+			$event_ids = $this->process_events();
+		} finally {
+			// Emails sent from here on aren't part of an event. If there was still a current event, mailers that send in
+			// batches would add them to a batch that nothing sends anymore. Even if there was an error, because something
+			// can catch it and carry on.
+			self::set_is_processing( $was_processing );
+			$this->current_event   = $previous_event;
+			$this->current_contact = $previous_contact;
+		}
+
+		/**
+		 * When the queue is finished processing events, but before processed events are moved to the history table
+		 */
+		do_action( 'groundhogg/queue/processed_events' );
+
+		// Move all processed events to the history table
+		get_db( 'event_queue' )->move_finished_to_history( $event_ids );
+	}
+
+	/**
+	 * Claim and run events until there are none left or the limits are reached
+	 *
+	 * @return int[] the IDs of the events that ran
+	 */
+	protected function process_events() {
+
+		$event_ids = [];
 
 		// Whether what ran can still be recorded. If not stop right away, otherwise the same events could run again
 		$can_save = true;
@@ -254,6 +288,8 @@ class Event_Queue extends Supports_Errors {
 					switch_to_locale( $contact->get_locale() );
 				}
 
+				$event_ids[] = (int) $event->ID;
+
 				$event->run();
 
 				if ( $event->has_errors() ) {
@@ -282,22 +318,7 @@ class Event_Queue extends Supports_Errors {
 			do_action( 'groundhogg/queue/processed_event_batch' );
 		}
 
-		/**
-		 * When the queue is finished processing events, but before processed events are moved to the history table
-		 */
-		do_action( 'groundhogg/queue/processed_events' );
-
-		// Move all processed events to the history table
-		get_db( 'event_queue' )->move_events_to_history( [
-			'status' => [
-				Event::SKIPPED,
-				Event::COMPLETE,
-				Event::FAILED,
-				Event::CANCELLED,
-			]
-		] );
-
-		self::set_is_processing( false );
+		return $event_ids;
 	}
 
 	/**
@@ -326,7 +347,7 @@ class Event_Queue extends Supports_Errors {
 	}
 
 	/**
-	 * @return Event
+	 * @return Event|null the event that is running, null when the queue isn't
 	 */
 	public function get_current_event() {
 		return $this->current_event;
