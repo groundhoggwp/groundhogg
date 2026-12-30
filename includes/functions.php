@@ -127,6 +127,11 @@ function get_contactdata( $contact_id_or_email = false, $by_user_id = false ) {
 		return $contact_id_or_email;
 	}
 
+	// This only finds contacts, while new Contact() creates or updates one from an array
+	if ( is_array( $contact_id_or_email ) && ! empty( $contact_id_or_email ) ) {
+		return false;
+	}
+
 	if ( empty( $contact_id_or_email ) ) {
 
 		// From queue?

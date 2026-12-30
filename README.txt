@@ -334,17 +334,21 @@ You can report security bugs through the Patchstack Vulnerability Disclosure Pro
 
 == Changelog ==
 
-= 4.14.5 (2026-12-28) =
+= 4.14.5 (2026-12-30) =
 * ADDED Site Health check and admin notice for when the database can't save which emails and flow steps already ran, for example because the server's disk is full.
-* TWEAK Emails, SMS and webhooks that are interrupted while sending are now marked as failed, so you can decide whether to retry them, instead of being sent again automatically. Timers, tags and logic steps still run again.
+* TWEAKED Emails, SMS and webhooks that are interrupted while sending are now marked as failed, so you can decide whether to retry them, instead of being sent again automatically. Timers, tags and logic steps still run again.
 * FIXED Emails could be sent to the same contacts over and over when the database couldn't save changes. The event queue now stops instead.
 * FIXED Events with a long error message were stuck as in progress.
-* FIXED Some emails rejected by a service that sends in batches, like SendGrid, were marked as complete.
-* FIXED The email log showed emails as sent when a service that sends in batches rejected them.
-* FIXED An email sent right after the event queue finished, like a notification, could get lost when a service that sends in batches was used.
-* FIXED Failed, skipped and cancelled emails were counted as sent in broadcast and flow email reports. Broadcasts now show how many failed, with a link to see why.
+* FIXED Lost and rejected emails with a service that sends in batches, like SendGrid.
+ * Some rejected emails were marked as complete, and the email log showed them as sent.
+ * An email sent right after the event queue finished, like a notification, could get lost.
+* FIXED When a contact got more than one email at the same time, their view in browser links could all open the first one. Unsubscribe and confirmation links, and merge tags like `{this_email}` and `{form_submission}`, could belong to the wrong email too.
+* FIXED Failed, skipped and cancelled emails were counted as sent in broadcast and flow email reports, and in contact filters for received emails. Broadcasts now show how many failed, with a link to see why.
+* FIXED Looking at a sent email in the admin, like in the email log, was recorded as an open by the contact.
+* FIXED The troubleshooter's button to send a support ticket got stuck when the ticket couldn't be sent. It now shows an error and keeps what you entered.
 * SECURITY Hardened how email tracking links are checked and how links are displayed in reports. Credit: nguyentuan, via Patchstack.
 * SECURITY Hardened permission checks when adding or importing many contacts at once. Credit: Ipul.
+* SECURITY Hardened how form submissions and REST API requests are read and saved. Credit: Fernando Bortotti (FreeBSD Brasil), via Patchstack.
 
 = 4.14.4 (2026-12-25) =
 * FIXED Updating the query of a scheduled broadcast saved it as empty.

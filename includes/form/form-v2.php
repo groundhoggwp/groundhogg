@@ -1718,7 +1718,8 @@ class Form_v2 extends Step {
 			self::register_fields();
 		}
 
-		$id = $atts['id'];
+		// A single value only, the step would be created or updated from an array
+		$id = is_scalar( $atts['id'] ) ? $atts['id'] : 0;
 
 		if ( is_string( $id ) && ! is_numeric( $id ) ) {
 			$id = absint( get_db( 'stepmeta' )->get_column_by( 'step_id', 'meta_value', $id ) );

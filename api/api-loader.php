@@ -33,7 +33,40 @@ class Api_Loader {
 
 		add_action( 'rest_api_init', [ $this, 'load_api' ] );
 		add_action( 'rest_api_init', [ $this, 'handle_api_key_usage' ] );
+		add_filter( 'rest_request_before_callbacks', [ $this, 'protect_url_params' ], 1, 3 );
 		add_filter( 'rest_request_before_callbacks', [ $this, 'make_request_accessible' ], 10, 3 );
+	}
+
+	/**
+	 * Don't let the body or the query string of a request replace a parameter of its URL with an array.
+	 *
+	 * A route like forms/(?P<form>\d+) only checks the URL, but get_param() prefers the body. An object that is given an
+	 * array saves it, see Base_Object::__construct(), so {"form":{...}} would write to the database. The add-ons have
+	 * routes in the same namespaces, so this covers all of them.
+	 *
+	 * The request is changed instead of refused, because WordPress also calls the permission callbacks after a request
+	 * was refused, for the Allow header.
+	 *
+	 * @param mixed            $response
+	 * @param array            $handler
+	 * @param \WP_REST_Request $request
+	 *
+	 * @return mixed
+	 */
+	public function protect_url_params( $response, $handler, $request ) {
+
+		// routes are matched in any case
+		if ( stripos( $request->get_route(), '/gh/' ) !== 0 ) {
+			return $response;
+		}
+
+		foreach ( $request->get_url_params() as $key => $value ) {
+			if ( ! is_scalar( $request->get_param( $key ) ) ) {
+				$request->set_param( $key, $value );
+			}
+		}
+
+		return $response;
 	}
 
 	/**

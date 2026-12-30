@@ -123,7 +123,7 @@ class Step extends Base_Object_With_Meta implements Event_Process {
 		$this->step_level = absint( $this->step_level );
 		$this->step_order = absint( $this->step_order );
 		$this->funnel_id  = absint( $this->funnel_id );
-		$this->changes    = maybe_unserialize( $this->changes );
+		$this->changes    = maybe_unserialize_data( $this->changes );
 		$this->is_locked  = (bool) $this->is_locked;
 
 		// force to array plz

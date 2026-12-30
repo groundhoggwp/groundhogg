@@ -463,6 +463,7 @@ abstract class Base_Object extends Supports_Errors implements Serializable, Arra
 			return false;
 		}
 
+		$data = $this->normalize_column_keys( $data );
 		$data = $this->sanitize_columns( $data );
 
 		/**
@@ -568,6 +569,42 @@ abstract class Base_Object extends Supports_Errors implements Serializable, Arra
 		$other->delete();
 
 		return true;
+	}
+
+	/**
+	 * Give keys that are a column in another case, like CHANGES, the column's own name.
+	 *
+	 * DB::insert() lower-cases the keys, after sanitize_columns() went by the exact name. So they would be saved without
+	 * being sanitized. If the column itself is given too, that one is used.
+	 *
+	 * @param array|mixed $data
+	 *
+	 * @return array|mixed
+	 */
+	protected function normalize_column_keys( $data ) {
+
+		if ( ! is_array( $data ) ) {
+			return $data;
+		}
+
+		$columns = $this->get_db()->get_columns();
+
+		foreach ( $data as $key => $value ) {
+
+			$column = strtolower( $key );
+
+			if ( isset( $columns[ $key ] ) || ! isset( $columns[ $column ] ) ) {
+				continue;
+			}
+
+			unset( $data[ $key ] );
+
+			if ( ! array_key_exists( $column, $data ) ) {
+				$data[ $column ] = $value;
+			}
+		}
+
+		return $data;
 	}
 
 	/**

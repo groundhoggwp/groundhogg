@@ -57,7 +57,12 @@ class Form implements \JsonSerializable {
 			'id'    => 0
 		], $atts );
 
-		$this->step   = new Step( $atts['id'] );
+		// A single value only, the step would be created or updated from an array
+		if ( ! is_scalar( $this->attributes['id'] ) ) {
+			$this->attributes['id'] = 0;
+		}
+
+		$this->step   = new Step( $this->attributes['id'] );
 		$this->uniqid = uniqid( 'form_' );
 		$this->init_fields();
 	}

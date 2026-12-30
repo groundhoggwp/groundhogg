@@ -82,13 +82,23 @@ class Forms_Api extends Base_Api {
 	}
 
 	/**
+	 * The ID of the form in the URL. Not get_param(), that prefers the body, which has what the visitor submitted.
+	 *
+	 * @param WP_REST_Request $request
+	 *
+	 * @return int
+	 */
+	protected static function get_form_id( WP_REST_Request $request ): int {
+		return absint( $request->get_url_params()['form'] ?? 0 );
+	}
+
+	/**
 	 * Handler to submit a specific form
 	 *
 	 * @return WP_Error|WP_REST_Response
 	 */
 	public function submit( WP_REST_Request $request ) {
-		$form_uuid = $request->get_param( 'form' );
-		$form      = new Form_v2( [ 'id' => $form_uuid ] );
+		$form = new Form_v2( [ 'id' => self::get_form_id( $request ) ] );
 
 		if ( ! $form->exists() ) {
 			return self::ERROR_404();
@@ -173,11 +183,10 @@ class Forms_Api extends Base_Api {
 	 */
 	public function admin_submit( WP_REST_Request $request ) {
 
-		$form_uuid   = $request->get_param( 'form' );
 		$contact_ref = self::get_contact_from_request( $request );
 
 		$form = new Form_v2( [
-			'id'      => $form_uuid,
+			'id'      => self::get_form_id( $request ),
 			'contact' => $contact_ref
 		] );
 
@@ -283,7 +292,7 @@ class Forms_Api extends Base_Api {
 	 */
 	public function read_single( WP_REST_Request $request ) {
 
-		$id   = absint( $request->get_param( 'form' ) );
+		$id   = self::get_form_id( $request );
 		$step = new Step( $id );
 
 		if ( ! $step->exists() || ! in_array( $step->step_type, [ 'form_fill', 'web_form' ], true ) || $step->step_status !== 'active' ) {
